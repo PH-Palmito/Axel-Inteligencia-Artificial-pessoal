@@ -19,15 +19,25 @@ def action_route(_text):
 
 
 class VoiceCommandSuggestionTests(unittest.TestCase):
-    def test_text_mode_does_not_normalize(self):
+    def test_text_mode_applies_a_learned_mapping_when_it_routes_to_an_action(self):
         result = maybe_normalize_voice_command(
             "pesquisa notebook",
             False,
             apply_correction=lambda _text: "pesquisar notebook",
+            route_command=action_route,
+        )
+
+        self.assertEqual(result, "pesquisar notebook")
+
+    def test_text_mode_does_not_apply_a_mapping_without_a_known_action(self):
+        result = maybe_normalize_voice_command(
+            "frase livre",
+            False,
+            apply_correction=lambda _text: "outra frase livre",
             route_command=unclear_route,
         )
 
-        self.assertEqual(result, "pesquisa notebook")
+        self.assertEqual(result, "frase livre")
 
     def test_learned_correction_wins_in_voice_mode(self):
         result = maybe_normalize_voice_command(

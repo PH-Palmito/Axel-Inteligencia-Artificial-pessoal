@@ -4,8 +4,8 @@ import threading
 import time
 from pathlib import Path
 
-from config import INVESTIDOR10_PRIVATE_WALLET_URL, INVESTIDOR10_WALLET_URL, INVESTMENT_BACKGROUND_REFRESH_ENABLED
-from core.cache_policy import INVESTMENT_REPORT_CACHE_POLICY, INVESTMENT_SUMMARY_CACHE_POLICY, is_cache_fresh
+from config import INVESTMENT_BACKGROUND_REFRESH_ENABLED
+from core.cache_policy import BRIEFING_CACHE_POLICY, INVESTMENT_REPORT_CACHE_POLICY, INVESTMENT_SUMMARY_CACHE_POLICY, is_cache_fresh
 from memory.investment_snapshot import (
     answer_investment_snapshot_question,
     format_investment_daily_change_report,
@@ -26,7 +26,6 @@ from memory.public_wallet_refresh import (
     format_public_wallet_refresh_result,
     is_wallet_snapshot_stale,
     refresh_wallet_snapshot_auto,
-    refresh_wallet_snapshot_if_stale,
 )
 
 INVESTMENT_MODE_REFRESH_SECONDS = 6 * 60 * 60
@@ -35,9 +34,12 @@ BACKGROUND_REFRESH_SECONDS = 15 * 60 * 60
 BACKGROUND_REFRESH_POLL_SECONDS = 10 * 60
 INVESTMENT_SUMMARY_CACHE_PATH = INVESTMENT_SUMMARY_CACHE_POLICY.path
 INVESTMENT_REPORT_CACHE_PATH = INVESTMENT_REPORT_CACHE_POLICY.path
+BRIEFING_CACHE_PATH = BRIEFING_CACHE_POLICY.path
 DEFAULT_INVESTMENT_CACHE_TTL_SECONDS = INVESTMENT_SUMMARY_CACHE_POLICY.ttl_seconds
 _BACKGROUND_REFRESH_STARTED = False
 _BACKGROUND_REFRESH_LOCK = threading.Lock()
+_BACKGROUND_REFRESH_ERROR = ""
+_BACKGROUND_REFRESH_ATTEMPT_AT = 0.0
 
 
 def _read_text_cache(path: Path, ttl_seconds: int) -> str | None:
@@ -67,7 +69,7 @@ def _write_text_cache(path: Path, text: str) -> None:
 
 
 def _clear_investment_caches() -> None:
-    for path in (INVESTMENT_SUMMARY_CACHE_PATH, INVESTMENT_REPORT_CACHE_PATH):
+    for path in (INVESTMENT_SUMMARY_CACHE_PATH, INVESTMENT_REPORT_CACHE_PATH, BRIEFING_CACHE_PATH):
         try:
             path.unlink(missing_ok=True)
         except Exception:
@@ -92,22 +94,6 @@ def _ensure_investment_snapshot_for_mode() -> dict:
     return _background_refresh_once()
 
 
-def _try_visible_wallet_refresh() -> dict:
-    wallet_url = str(INVESTIDOR10_PRIVATE_WALLET_URL or INVESTIDOR10_WALLET_URL or "").strip()
-    if not wallet_url:
-        return load_investment_snapshot()
-
-    try:
-        from tools.browser_tools import _visible_wallet_capture_summary
-
-        _visible_wallet_capture_summary(wallet_url, close_tab=True)
-        _clear_investment_caches()
-    except Exception:
-        pass
-
-    return load_investment_snapshot()
-
-
 def _ensure_investment_snapshot_for_question(question: str) -> dict:
     ticker = _extract_ticker(question)
     snapshot = load_investment_snapshot()
@@ -125,34 +111,39 @@ def _ensure_investment_snapshot_for_question(question: str) -> dict:
             _clear_investment_caches()
             return refreshed
         except Exception:
-            refreshed = _try_visible_wallet_refresh()
-            if refreshed.get("updated_at") and not is_wallet_snapshot_stale(
-                refreshed,
-                max_age_seconds=ASSET_FOCUS_REFRESH_SECONDS,
-            ):
-                return refreshed
-            return refresh_wallet_snapshot_if_stale(max_age_seconds=ASSET_FOCUS_REFRESH_SECONDS)
+            return snapshot
 
     return snapshot
 
 
 def _background_refresh_once() -> dict:
+    global _BACKGROUND_REFRESH_ERROR, _BACKGROUND_REFRESH_ATTEMPT_AT
     current = load_investment_snapshot()
     if not is_wallet_snapshot_stale(current, max_age_seconds=BACKGROUND_REFRESH_SECONDS):
         return current
 
+    _BACKGROUND_REFRESH_ATTEMPT_AT = time.time()
     try:
         refreshed = refresh_wallet_snapshot_auto(force=True)
         if not is_wallet_snapshot_stale(refreshed, max_age_seconds=BACKGROUND_REFRESH_SECONDS):
+            _BACKGROUND_REFRESH_ERROR = ""
             _clear_investment_caches()
             _run_background_portfolio_monitor()
             return refreshed
-    except Exception:
-        pass
+        raise RuntimeError("A coleta não retornou uma carteira atualizada.")
+    except Exception as exc:
+        error = str(exc)
+        if not _BACKGROUND_REFRESH_ERROR:
+            from memory.ui_state import append_ui_notification
 
-    refreshed = _try_visible_wallet_refresh()
-    _run_background_portfolio_monitor()
-    return refreshed
+            append_ui_notification(
+                "investments",
+                "Não consegui atualizar a carteira em segundo plano. Confira o login "
+                "no perfil exclusivo da carteira; mantive os últimos dados salvos.",
+                level="warning",
+            )
+        _BACKGROUND_REFRESH_ERROR = error
+        return current
 
 
 def _run_background_portfolio_monitor() -> None:
@@ -193,6 +184,8 @@ def investment_background_refresh_status() -> dict:
         "started": bool(_BACKGROUND_REFRESH_STARTED),
         "poll_seconds": BACKGROUND_REFRESH_POLL_SECONDS,
         "stale_after_seconds": BACKGROUND_REFRESH_SECONDS,
+        "last_attempt_at": _BACKGROUND_REFRESH_ATTEMPT_AT,
+        "last_error": _BACKGROUND_REFRESH_ERROR,
     }
 
 

@@ -323,6 +323,25 @@ def maybe_remember_from_user_text(text: str, source: str = "conversation") -> bo
     return remember_fact(fact, category=category, source=source, confidence=0.7)
 
 
+def maybe_handle_teaching_request(text: str) -> str | None:
+    match = re.fullmatch(r"\s*aprenda\s+que\s+(.+?)\s*", str(text or ""), flags=re.I | re.S)
+    if not match:
+        return None
+    fact = _compact(match.group(1))
+    if not 12 <= len(fact) <= 260:
+        return "Explique o que devo aprender em uma frase entre 12 e 260 caracteres."
+    try:
+        created = remember_fact(
+            fact, source="user_teaching", confidence=1.0,
+            reason="Ensinamento explicito do usuario; contexto para interpretar pedidos futuros.",
+        )
+    except Exception:
+        return "Nao consegui salvar esse ensinamento. Tente novamente."
+    if created:
+        return "Guardei esse ensinamento na memoria para interpretar suas proximas mensagens."
+    return "Esse ensinamento ja estava na memoria; reforcei o registro."
+
+
 def curate_recent_ui_history(limit: int = 20) -> int:
     state = load_ui_state()
     history = state.get("history") if isinstance(state.get("history"), list) else []

@@ -73,12 +73,15 @@ class InvestmentCacheTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             summary_path = Path(temp_dir) / "investment_summary_cache.json"
             report_path = Path(temp_dir) / "investment_report_cache.json"
+            briefing_path = Path(temp_dir) / "briefing_cache.json"
             summary_path.write_text("{}", encoding="utf-8")
             report_path.write_text("{}", encoding="utf-8")
+            briefing_path.write_text('{"text": "Carteira com dados de 14/09/2026"}', encoding="utf-8")
 
             with (
                 patch.object(investment_tools, "INVESTMENT_SUMMARY_CACHE_PATH", summary_path),
                 patch.object(investment_tools, "INVESTMENT_REPORT_CACHE_PATH", report_path),
+                patch.object(investment_tools, "BRIEFING_CACHE_PATH", briefing_path),
                 patch.object(
                     investment_tools,
                     "refresh_wallet_snapshot_auto",
@@ -90,6 +93,7 @@ class InvestmentCacheTests(unittest.TestCase):
         self.assertEqual(result, "Carteira atualizada")
         self.assertFalse(summary_path.exists())
         self.assertFalse(report_path.exists())
+        self.assertFalse(briefing_path.exists())
 
 
 if __name__ == "__main__":

@@ -135,6 +135,7 @@ class UIBridge:
     def maybe_handle_command(self, user_input: str) -> str | None:
         normalized = self.normalize_text(user_input)
 
+
         show_commands = {
             "abrir interface",
             "abrir painel",

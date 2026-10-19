@@ -60,6 +60,17 @@ def block_corrupted_study_pdf_response(message: str) -> str:
     )
 
 
+def voice_response_text(message: str, *, preferences: dict, has_command: bool) -> str:
+    """Keep spoken confirmations short while preserving the full UI response."""
+    text = str(message or "").strip()
+    if not has_command or not bool(preferences.get("tts_short_responses", True)) or len(text) <= 240:
+        return text
+    match = re.search(r".+?[.!?](?:\s|$)", text, flags=re.S)
+    if not match:
+        return text[:237].rstrip() + "..."
+    return match.group(0).strip()
+
+
 class ResponsePipeline:
     def __init__(
         self,
@@ -212,8 +223,13 @@ class ResponsePipeline:
 
         if voice_mode and not silent_ui_command_active and styled_message not in quiet_messages:
             tts_started_at = time.perf_counter()
-            self.speak(
+            spoken_message = voice_response_text(
                 styled_message,
+                preferences=self.preferences,
+                has_command=bool(getattr(self.runtime_state, "last_command", None)),
+            )
+            self.speak(
+                spoken_message,
                 interrupt_current=interrupt_current_tts,
                 wait_for_playback=wait_for_tts,
             )

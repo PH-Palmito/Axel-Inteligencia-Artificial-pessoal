@@ -7,14 +7,6 @@ from typing import Any
 from memory.adaptive_preferences import is_adaptive_preference_suppressed
 
 
-IMPORTANT_BACKGROUND_TASKS = {
-    "daily_briefing",
-    "investment_financial_report",
-    "investment_refresh_public_wallet",
-    "image_analyze_screen",
-    "image_analyze_screen_graph",
-}
-
 SILENT_UI_MODES = {"silencioso", "silent", "foco", "focus", "modo_foco", "focus_mode"}
 
 
@@ -54,16 +46,12 @@ def plan_background_voice_notification(
         return VoiceNotificationPlan(False, "", "preferencia adaptativa")
     status = str(notification.get("status") or "").strip()
     is_failure = status == "failed"
-    is_important = name in IMPORTANT_BACKGROUND_TASKS
-    if not is_failure and not is_important:
-        return VoiceNotificationPlan(False, "", "tarefa sem prioridade para fala")
-
     if is_failure:
         detail = _compact_voice_text(str(notification.get("error") or notification.get("message") or "sem detalhe"))
         return VoiceNotificationPlan(True, f"{name} falhou. {detail}", "falha importante")
 
     message = _compact_voice_text(str(notification.get("message") or "concluida"))
-    return VoiceNotificationPlan(True, f"{name} terminou. {message}", "tarefa importante concluida")
+    return VoiceNotificationPlan(True, f"{name} terminou. {message}", "tarefa concluida")
 
 
 def ui_state_blocks_voice_notification(ui_state: dict[str, Any] | None) -> bool:

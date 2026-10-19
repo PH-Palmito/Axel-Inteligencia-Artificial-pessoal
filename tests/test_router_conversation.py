@@ -117,6 +117,11 @@ class RouterConversationTests(unittest.TestCase):
         self.assertIn("Nikola Tesla", result["response"])
         self.assertIn("resposta", result["response"].lower())
 
+    @patch("core.router_conversation.chat_response", return_value=None)
+    def test_failed_factual_chat_does_not_repeat_model_request(self, chat):
+        self.assertIsNone(detect_ollama_chat("quem foi Nikola Tesla"))
+        chat.assert_called_once_with("quem foi Nikola Tesla")
+
     @patch("core.router_conversation.chat_response", return_value="Tudo bem, Pedro. Hoje estou focado no que voce trouxer.")
     def test_social_chat_uses_model_response_even_when_short(self, _chat):
         result = detect_social_chat_fallback("tudo bem?")

@@ -5,6 +5,7 @@ import re
 from core.router_apps import _strip_leading_articles
 from core.router_media import MEDIA_TARGETS
 from core.router_utils import normalize_text
+from memory.session import recent_turns
 
 MUSIC_SESSION_ALIASES = {
     "alegre": "alegre",
@@ -163,13 +164,88 @@ def _extract_music_session_vibe(text: str) -> str:
     return MUSIC_SESSION_ALIASES.get(phrase, "")
 
 
+def _music_followup_match(user_input: str):
+    phrase = normalize_text(user_input).strip(" .")
+    reference = (
+        r"(?:essa|ela|essa musica|a sugerida|"
+        r"(?:(?:a|essa|esta|aquela)\s+)?(?:musica\s+)?"
+        r"(?:que\s+(?:voce|vc)\s+(?:me\s+)?(?:sugeriu|recomendou|indicou|escolheu)|"
+        r"sugerida|recomendada|indicada|escolhida))"
+    )
+    return re.fullmatch(
+        r"(?:(?:axel|assistente)\s+)?(?:(?:voce|vc)\s+)?(?:(?:pode|poderia|consegue)\s+)?"
+        r"(?:tocar|toca|toque|coloca|coloque|colocar)"
+        rf"(?:\s+(?P<reference>{reference}))?"
+        r"(?:\s+(?:no|na)\s+(?P<service>spotify|youtube))?(?:\s+por favor)?",
+        phrase,
+    )
+
+
+def _recent_music_suggestion(user_input: str) -> str:
+    turns = recent_turns(limit=10)
+    if turns and turns[-1].get("role") == "user" and normalize_text(turns[-1].get("text", "")) == normalize_text(user_input):
+        turns.pop()
+    answer = ""
+    for index in range(len(turns) - 1, 0, -1):
+        if turns[index].get("role") != "assistant" or turns[index - 1].get("role") != "user":
+            continue
+        request = str(turns[index - 1].get("text", ""))
+        # A failed playback followup must not erase the original recommendation.
+        if _music_followup_match(request):
+            continue
+        if not re.search(r"\b(?:musica|musicas|cancao|som|playlist)\b", normalize_text(request)):
+            return ""
+        answer = str(turns[index].get("text", ""))
+        break
+    # Only resolve a single named suggestion from the immediately preceding exchange.
+    titles = re.findall(r'["“]([^"”]+)["”]', answer)
+    if len(titles) != 1:
+        return ""
+    match = re.search(
+        r'["“](?P<title>[^"”]+)["”]\s+(?:do|da|de|dos|das)\s+(?P<artist>.+?)'
+        r'(?=\s+(?:para|pra|por|com|que)\b|[.!?,;]|$)',
+        answer, re.IGNORECASE,
+    )
+    return f"{match.group('title').strip()} {match.group('artist').strip()}" if match else titles[0].strip()
+
+
+def _detect_music_followup(user_input: str) -> dict | None:
+    phrase = normalize_text(user_input).strip(" .")
+    match = _music_followup_match(user_input)
+    if not match:
+        return None
+    query = _recent_music_suggestion(user_input)
+    if query:
+        return {"intent": "browser_search_music", "target": {"service": match.group("service") or "spotify", "query": query}}
+    if match.group("reference"):
+        return {"intent": "respond", "target": None, "response": "Qual musica voce quer que eu toque? Nao identifiquei uma sugestao unica na conversa recente."}
+    return {"intent": "action_tool_execute", "target": {"name": "media_play", "arguments": {}}}
+
+
 def detect_music_command(user_input: str):
+    followup = _detect_music_followup(user_input)
+    if followup:
+        return followup
     lower = _music_command_segment(user_input)
     if "?" in str(user_input or "") and re.match(
         r"^(?:como|voce consegue|vc consegue|voce tem capacidade|vc tem capacidade|o que aconteceria)\b",
         lower,
     ):
         return None
+
+    choose_and_play = re.fullmatch(
+        r"(?:(?:entendi|ok|beleza|certo|axel|assistente)\s+)*"
+        r"(?:(?:voce|vc)\s+)?(?:(?:pode|poderia|consegue)\s+)?"
+        r"(?:(?:tocar|toca|toque|colocar|coloca|coloque)|"
+        r"(?:quero|queria|estou querendo|to querendo)\s+(?:ouvir|escutar))\s+"
+        r"(?:uma|alguma)\s+(?:musica|cancao|som)"
+        r"(?:\s+(?:(?:para|pra)\s+mim|por favor|no spotify|"
+        r"(?:(?:voce|vc)\s+)?(?:pode\s+)?escolher|escolhe(?:\s+voce)?|"
+        r"escolha(?:\s+voce)?|a sua escolha))*",
+        normalize_text(user_input).strip(" ."),
+    )
+    if choose_and_play:
+        return {"intent": "browser_surprise_music", "target": {"service": "spotify"}}
 
     if (
         "spotify" in lower

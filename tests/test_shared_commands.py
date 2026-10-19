@@ -6,6 +6,27 @@ from core.shared_commands import maybe_handle_shared_command
 
 
 class SharedCommandsTests(unittest.TestCase):
+    @patch("core.background_tasks.DEFAULT_BACKGROUND_TASK_RUNNER.latest_task")
+    def test_briefing_followup_reads_local_task(self, latest):
+        latest.return_value = {"status": "succeeded", "message": "Agenda livre.", "finished_at": 1790303100}
+        for phrase in ("e cade o briefing?", "cadê meu briefing?", "Axel, onde está o briefing?", "o briefing ficou pronto?"):
+            with self.subTest(phrase=phrase):
+                result = maybe_handle_shared_command(phrase)
+                self.assertIn("Agenda livre.", result)
+                self.assertIn("concluído em", result)
+        latest.assert_called_with("daily_briefing")
+
+    @patch("core.background_tasks.DEFAULT_BACKGROUND_TASK_RUNNER.latest_task")
+    def test_briefing_followup_handles_pending_failed_and_missing(self, latest):
+        for task, expected in (
+            ({"status": "running"}, "Ainda estou preparando"),
+            ({"status": "queued"}, "Ainda estou preparando"),
+            ({"status": "failed", "error": "timeout"}, "timeout"),
+            ({}, "Não encontrei"),
+        ):
+            latest.return_value = task
+            self.assertIn(expected, maybe_handle_shared_command("e cadê o briefing?"))
+
     @patch("core.shared_commands.recent_execution_summary")
     def test_status_command_formats_recent_state(self, summary):
         summary.return_value = {

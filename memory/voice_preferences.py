@@ -20,6 +20,7 @@ DEFAULTS = {
     "tts_voice_name": "",
     "tts_voice_culture": "pt-BR",
     "tts_cache_enabled": True,
+    "tts_short_responses": True,
     "tts_wait_for_playback": False,
     "tts_warm_cache_on_startup": True,
     "tts_pronunciations_enabled": True,

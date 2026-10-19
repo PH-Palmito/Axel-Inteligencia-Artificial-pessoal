@@ -16,6 +16,17 @@ class ImmediateThread:
 
 
 class BackgroundTaskTests(unittest.TestCase):
+    def test_named_task_ignores_other_tasks_and_reads_persisted_result(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "tasks.jsonl"
+            runner = BackgroundTaskRunner(thread_factory=ImmediateThread, history_path=path)
+            runner.submit("daily_briefing", lambda: "Meu briefing")
+            runner.submit("other", lambda: "Outra tarefa")
+            self.assertEqual(runner.latest_task("daily_briefing")["message"], "Meu briefing")
+            restored = BackgroundTaskRunner(history_path=path)
+            self.assertEqual(restored.latest_task("daily_briefing")["message"], "Meu briefing")
+            self.assertEqual(restored.latest_task("missing"), {})
+
     def test_runner_records_successful_task(self):
         runner = BackgroundTaskRunner(thread_factory=ImmediateThread, history_path=None)
 

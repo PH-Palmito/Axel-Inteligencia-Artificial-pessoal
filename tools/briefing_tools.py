@@ -6,11 +6,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import time
 
+from config import INVESTMENT_BACKGROUND_REFRESH_ENABLED
 from core.cache_policy import BRIEFING_CACHE_POLICY, is_cache_fresh
 from memory.adaptive_preferences import apply_adaptive_briefing_layout
 from memory.agenda import agenda_brief_summary
 from memory.auto_advances import load_auto_advances
-from memory.investment_formatting import format_percent, parse_currency_value, parse_percent_value
+from memory.investment_formatting import format_brl, format_percent, parse_currency_value, parse_percent_value
 from memory.investment_snapshot import (
     format_investment_active_radar_brief,
     format_investment_financial_report,
@@ -25,9 +26,10 @@ BRIEFING_CACHE_PATH = BRIEFING_CACHE_POLICY.path
 BRIEFING_SIGNAL_STATE_PATH = Path("memory/briefing_signal_state.json")
 INVESTMENT_HISTORY_PATH = Path("memory/investment_snapshot_history.json")
 DEFAULT_BRIEFING_CACHE_TTL_SECONDS = BRIEFING_CACHE_POLICY.ttl_seconds
-BRIEFING_CONTENT_VERSION = 9
+BRIEFING_CONTENT_VERSION = 14
 DIVIDEND_BRIEF_LOOKAHEAD_DAYS = 7
 DIVIDEND_REMINDER_DAYS = 1
+DIVIDEND_AGENDA_SCAN_LIMIT = 50
 
 B3_HOLIDAYS_2026 = {
     "2026-01-01",
@@ -352,11 +354,96 @@ def _crypto_closed_market_brief(snapshot: dict) -> str:
     return _format_change_sentence("Cripto na carteira", change, "desde o ultimo snapshot")
 
 
+def _investment_freshness_notice(snapshot: dict) -> str:
+    try:
+        stamp = float(snapshot.get("updated_at") or 0)
+        updated = datetime.fromtimestamp(stamp) if stamp > 0 else None
+    except (ValueError, TypeError, OSError, OverflowError):
+        updated = None
+    if updated is None:
+        return "Carteira sem data de atualização confiável; não dá para informar a variação de hoje."
+    if updated.date() != _today():
+        from tools.investment_tools import BACKGROUND_REFRESH_SECONDS
+
+        age_seconds = time() - stamp
+        if INVESTMENT_BACKGROUND_REFRESH_ENABLED and 0 <= age_seconds < BACKGROUND_REFRESH_SECONDS:
+            hours = BACKGROUND_REFRESH_SECONDS // 3600
+            return (
+                f"Carteira atualizada em {updated:%d/%m/%Y às %Hh%M}; "
+                f"ainda dentro do intervalo de {hours} horas entre atualizações automáticas."
+            )
+        return (
+            f"Carteira com dados de {updated:%d/%m/%Y}; "
+            "é preciso atualizar antes de informar a variação de hoje."
+        )
+    return ""
+
+
+def _monthly_dividend_brief(snapshot: dict) -> str:
+    month = _today().strftime("%Y-%m")
+    try:
+        captured_at = float(snapshot.get("updated_at") or 0)
+        if captured_at > 0 and month > datetime.fromtimestamp(captured_at).strftime("%Y-%m"):
+            return ""
+    except (ValueError, TypeError, OSError, OverflowError):
+        pass
+    monthly = snapshot.get("monthly_received_dividends") or {}
+    dividends = monthly.get(month) if isinstance(monthly, dict) else None
+    if isinstance(dividends, (int, float)):
+        return f"proventos recebidos neste mês de {format_brl(dividends)}"
+    return ""
+
+
+def _saved_investment_values_brief(snapshot: dict) -> str:
+    metrics = snapshot.get("metric_map") or {}
+    parts = []
+    variation = parse_percent_value(metrics.get("variacao"))
+    if variation is None:
+        variation = _percent_change(
+            parse_currency_value(metrics.get("patrimonio")),
+            parse_currency_value(metrics.get("valor investido")),
+        )
+    if variation is not None:
+        parts.append(f"variação de {format_percent(variation)} em relação ao valor investido")
+    else:
+        profitability = parse_percent_value(metrics.get("rentabilidade"))
+        if profitability is not None:
+            parts.append(f"rentabilidade acumulada de {format_percent(profitability)}")
+    monthly_brief = _monthly_dividend_brief(snapshot)
+    if monthly_brief:
+        parts.append(monthly_brief)
+    if not parts:
+        return ""
+    try:
+        stamp = float(snapshot.get("updated_at") or 0)
+        updated = datetime.fromtimestamp(stamp) if stamp > 0 else None
+    except (ValueError, TypeError, OSError, OverflowError):
+        updated = None
+    prefix = (
+        f"Na última leitura da carteira, em {updated:%d/%m/%Y às %Hh%M}"
+        if updated else "Nos últimos dados salvos da carteira, sem data confirmada"
+    )
+    return prefix + ": " + "; ".join(parts) + "."
+
+
 def _investment_brief() -> str:
-    today = _today()
     snapshot = load_investment_snapshot()
+    text = _investment_snapshot_brief(snapshot)
+    monthly = _monthly_dividend_brief(snapshot)
+    if monthly and monthly not in text:
+        text += " " + monthly[0].upper() + monthly[1:] + "."
+    return text
+
+
+def _investment_snapshot_brief(snapshot: dict) -> str:
+    today = _today()
+    notice = _investment_freshness_notice(snapshot)
+    if notice:
+        return _saved_investment_values_brief(snapshot) or notice
     if not _is_b3_market_day(today):
-        return _crypto_closed_market_brief(snapshot)
+        return " ".join(part for part in (
+            _saved_investment_values_brief(snapshot), _crypto_closed_market_brief(snapshot)
+        ) if part)
 
     current = _current_investment_sample(snapshot)
     history = _load_investment_history()
@@ -455,7 +542,7 @@ def _dividend_agenda_brief() -> str:
     try:
         return _polish_pt_br(
             format_upcoming_dividend_brief(
-                limit=2,
+                limit=DIVIDEND_AGENDA_SCAN_LIMIT,
                 max_days_until_payment=DIVIDEND_BRIEF_LOOKAHEAD_DAYS,
                 today=_today(),
             )
@@ -492,12 +579,14 @@ def _dividend_payment_day_from_text(text: str, *, today: date) -> date | None:
         candidate = date(today.year, int(match.group(2)), int(match.group(1)))
     except ValueError:
         return None
+    if candidate < today and today.month == 12 and candidate.month == 1:
+        candidate = candidate.replace(year=today.year + 1)
     return candidate if candidate >= today else None
 
 
 def _new_dividend_agenda_brief(text: str, *, today: date | None = None) -> str:
     """Announce a dividend once, then repeat it only on the eve/payment day."""
-    raw = _compact_text(text, max_chars=500).rstrip(".")
+    raw = " ".join(str(text or "").split()).rstrip(".")
     prefix = "Dividendos próximos:"
     if not raw.lower().startswith(prefix.lower()):
         return text
@@ -508,12 +597,16 @@ def _new_dividend_agenda_brief(text: str, *, today: date | None = None) -> str:
     fresh_entries: list[str] = []
     for entry in entries:
         payment_day = _dividend_payment_day_from_text(entry, today=current_day)
-        key = re.sub(r"\s+", " ", entry.lower()).strip()
+        normalized = re.sub(r"\s+", " ", entry.lower()).strip()
+        key = f"{payment_day.isoformat()}|{normalized}" if payment_day else normalized
         days_until_payment = (payment_day - current_day).days if payment_day else None
         should_repeat = days_until_payment is not None and days_until_payment <= DIVIDEND_REMINDER_DAYS
-        if key not in announced or should_repeat:
+        last_announced = announced.get(key, announced.get(normalized))
+        if last_announced is None or (should_repeat and last_announced != current_day.isoformat()):
             fresh_entries.append(entry)
             announced[key] = current_day.isoformat()
+            if len(fresh_entries) >= 2:
+                break
 
     if announced:
         _write_briefing_signal_state(announced)
@@ -587,11 +680,11 @@ def _build_daily_briefing(*, include_greeting: bool = True) -> str:
         {"id": "agenda", "text": _short_agenda_brief()},
         {"id": "investments", "text": _investment_brief()},
     ])
-    if market_day:
-        dividend_brief = _new_dividend_agenda_brief(_dividend_agenda_brief())
+    dividend_brief = _new_dividend_agenda_brief(_dividend_agenda_brief())
+    sections.append({"id": "dividends", "text": dividend_brief})
+    if market_day and not _investment_freshness_notice(load_investment_snapshot()):
         radar_brief = _radar_without_dividend_repeats(_portfolio_radar_brief())
         sections.extend([
-            {"id": "dividends", "text": dividend_brief},
             {"id": "radar", "text": radar_brief},
         ])
     sections.extend([
@@ -612,7 +705,13 @@ def daily_briefing(
     if cache_enabled:
         cached = _read_briefing_cache(BRIEFING_CACHE_PATH, ttl_seconds)
         if cached:
-            return cached
+            # Cached portfolio/weather text can be reused; an announced payment cannot.
+            filtered = re.sub(
+                r"Dividendos próximos:\s*[^.]+\.",
+                lambda match: _new_dividend_agenda_brief(match.group(0)),
+                cached,
+            )
+            return " ".join(filtered.split())
     briefing = _build_daily_briefing() if include_greeting else _build_daily_briefing(include_greeting=False)
     if cache_enabled:
         _write_briefing_cache(BRIEFING_CACHE_PATH, briefing)

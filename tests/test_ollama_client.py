@@ -5,6 +5,30 @@ from llm import ollama_client
 
 
 class OllamaClientTests(unittest.TestCase):
+    def test_local_streaming_assembles_chunks_and_notifies_callback(self):
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def iter_lines(self, decode_unicode=True):
+                return [
+                    '{"response":"Ola"}',
+                    '{"response":" Axel"}',
+                    '{"done":true}',
+                ]
+
+        chunks = []
+        with patch.object(ollama_client.requests, "post", return_value=FakeResponse()):
+            result = ollama_client.ask_model(
+                "prompt",
+                model="qwen",
+                provider="local",
+                on_text_chunk=chunks.append,
+            )
+
+        self.assertEqual(result, "Ola Axel")
+        self.assertEqual(chunks, ["Ola", " Axel"])
+
     def test_local_provider_bypasses_gemini_preference(self):
         with (
             patch.object(ollama_client, "GEMINI_PRIMARY_TEXT_ENABLED", True),

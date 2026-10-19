@@ -1,4 +1,6 @@
 import math
+from collections.abc import Callable
+import json
 
 import requests
 
@@ -59,8 +61,10 @@ def _ask_cloud_model(
     timeout_seconds: int,
     num_predict: int,
     temperature: float,
+    on_text_chunk: Callable[[str], None] | None = None,
 ) -> str:
     last_error: Exception | None = None
+    failures: list[dict] = []
 
     if _should_prefer_gemini(model):
         try:
@@ -70,9 +74,11 @@ def _ask_cloud_model(
                 timeout_seconds=_cloud_timeout(timeout_seconds),
                 max_output_tokens=_gemini_output_tokens(num_predict),
                 temperature=temperature,
+                on_text_chunk=on_text_chunk,
             )
         except Exception as exc:
             last_error = exc
+            failures.append({"provider": "gemini", "model": _resolve_gemini_model(model), "error_type": type(exc).__name__, "http_status": getattr(getattr(exc, "response", None), "status_code", None)})
 
     if _should_try_nvidia(model):
         try:
@@ -82,11 +88,15 @@ def _ask_cloud_model(
                 timeout_seconds=_cloud_timeout(timeout_seconds),
                 max_output_tokens=_gemini_output_tokens(num_predict),
                 temperature=temperature,
+                on_text_chunk=on_text_chunk,
             )
         except Exception as exc:
-            last_error = exc
+            failures.append({"provider": "nvidia", "model": _resolve_nvidia_model(model), "error_type": type(exc).__name__, "http_status": getattr(getattr(exc, "response", None), "status_code", None)})
+            if last_error is None:
+                last_error = exc
 
     if last_error:
+        last_error.provider_failures = failures
         raise last_error
 
     raise RuntimeError("Nenhum provedor de nuvem configurado.")
@@ -98,13 +108,14 @@ def _ask_ollama_model(
     timeout_seconds: int,
     num_predict: int,
     temperature: float,
+    on_text_chunk: Callable[[str], None] | None = None,
 ) -> str:
     response = requests.post(
         OLLAMA_URL,
         json={
             "model": model,
             "prompt": prompt,
-            "stream": False,
+            "stream": on_text_chunk is not None,
             "options": {
                 "num_predict": num_predict,
                 "temperature": temperature,
@@ -114,8 +125,20 @@ def _ask_ollama_model(
         timeout=timeout_seconds,
     )
     response.raise_for_status()
-    data = response.json()
-    return data["response"]
+    if on_text_chunk is None:
+        return response.json()["response"]
+    chunks: list[str] = []
+    for raw_line in response.iter_lines(decode_unicode=True):
+        if not raw_line:
+            continue
+        try:
+            piece = str(json.loads(raw_line).get("response", ""))
+        except (ValueError, TypeError):
+            continue
+        if piece:
+            chunks.append(piece)
+            on_text_chunk(piece)
+    return "".join(chunks).strip()
 
 
 def ask_model(
@@ -125,6 +148,7 @@ def ask_model(
     num_predict: int = 80,
     temperature: float = 0.3,
     provider: str = "auto",
+    on_text_chunk: Callable[[str], None] | None = None,
 ) -> str:
     provider = str(provider or "auto").strip().lower()
     if provider == "nvidia":
@@ -134,14 +158,15 @@ def ask_model(
             timeout_seconds=_cloud_timeout(timeout_seconds),
             max_output_tokens=_gemini_output_tokens(num_predict),
             temperature=temperature,
+            on_text_chunk=on_text_chunk,
         )
 
     if provider in {"cloud", "gemini"}:
-        return _ask_cloud_model(prompt, model, timeout_seconds, num_predict, temperature)
+        return _ask_cloud_model(prompt, model, timeout_seconds, num_predict, temperature, on_text_chunk)
 
     if provider != "local" and _should_prefer_gemini(model):
         try:
-            return _ask_cloud_model(prompt, model, timeout_seconds, num_predict, temperature)
+            return _ask_cloud_model(prompt, model, timeout_seconds, num_predict, temperature, on_text_chunk)
         except Exception:
             pass
 
@@ -151,4 +176,5 @@ def ask_model(
         timeout_seconds=timeout_seconds,
         num_predict=num_predict,
         temperature=temperature,
+        on_text_chunk=on_text_chunk,
     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from collections.abc import Callable
 
 from core.axel_self_check import run_axel_self_check
@@ -188,6 +189,24 @@ def maybe_handle_shared_command(
     normalized = _shared_normalize(user_input)
     if not normalized:
         return None
+
+    if re.fullmatch(
+        r"(?:axel )?(?:e )?(?:cade (?:o |meu )?briefing|onde esta (?:o |meu )?briefing|"
+        r"(?:o )?briefing (?:ficou pronto|ja terminou)|resultado do briefing)",
+        normalized.rstrip("."),
+    ):
+        from core.background_tasks import DEFAULT_BACKGROUND_TASK_RUNNER
+
+        task = DEFAULT_BACKGROUND_TASK_RUNNER.latest_task("daily_briefing")
+        if not task:
+            return "Não encontrei um briefing em segundo plano. Peça 'briefing' para preparar um."
+        if task.get("status") in {"queued", "running"}:
+            return "Ainda estou preparando o briefing. Assim que terminar, o resultado aparecerá aqui na conversa."
+        if task.get("status") == "failed":
+            return "Não consegui concluir o briefing: " + str(task.get("error") or task.get("message") or "sem detalhe")
+        finished = task.get("finished_at")
+        when = datetime.fromtimestamp(float(finished)).strftime("%d/%m/%Y às %H:%M") if finished else "data não registrada"
+        return f"Aqui está o último briefing, concluído em {when}:\n{task.get('message') or 'Sem conteúdo salvo.'}"
 
     if normalized in {"help", "ajuda", "comandos", "comandos do axel", "slash commands"}:
         return (

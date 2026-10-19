@@ -26,6 +26,12 @@ class RouterMediaTests(unittest.TestCase):
 
         self.assertEqual(result, {"intent": "media_play_pause", "target": None})
 
+    def test_learned_resume_phrase_routes_through_existing_media_capability(self):
+        self.assertEqual(
+            detect_media_command("continuar musica"),
+            {"intent": "media_play_pause", "target": None},
+        )
+
     def test_detects_volume_up(self):
         result = detect_media_command("aumenta volume")
 

@@ -2,16 +2,14 @@ import base64
 import wave
 from pathlib import Path
 
-import requests
-
 from config import GEMINI_API_KEY, GEMINI_TTS_MODEL
+from llm.http_session import cloud_session
 
 GEMINI_TTS_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
 def _post_tts(payload: dict, model: str, timeout_seconds: int):
-    session = requests.Session()
-    session.trust_env = False
+    session = cloud_session()
     response = session.post(
         GEMINI_TTS_API_URL.format(model=model),
         headers={

@@ -165,6 +165,7 @@ LONG_MEMORY_AUTOCURATE_TURNS = 12
 LONG_MEMORY_AUTOCURATE_INTERVAL_SECONDS = 30 * 60
 
 VOICE_PREFERENCES = load_voice_preferences()
+UI_ONLY_MODE = False
 
 
 def log_execution_event(event_type: str, **payload):
@@ -654,6 +655,7 @@ def get_improvement_brain() -> ImprovementBrain:
 def poll_ui_text_command() -> str:
     queued = get_ui_runtime().poll_text_command(refresh_runtime_state=refresh_ui_runtime_state)
     assistant_state.silent_ui_command_active = get_ui_runtime().silent_command_active
+    assistant_state.ui_response_voice_active = get_ui_runtime().response_voice_active
     return queued
 
 
@@ -1024,6 +1026,8 @@ def announce_voice_startup(*, hotword_mode: bool, defer_startup_briefing: bool) 
 
 
 def run_startup(*, flags, voice_mode: bool, hotword_mode: bool, ui_mode: bool) -> bool:
+    global UI_ONLY_MODE
+    UI_ONLY_MODE = bool(ui_mode and not voice_mode)
     return run_startup_flow(
         flags=flags,
         voice_mode=voice_mode,
@@ -1041,6 +1045,13 @@ def run_startup(*, flags, voice_mode: bool, hotword_mode: bool, ui_mode: bool) -
 
 
 def handle_pre_route_command(user_input: str, *, voice_mode: bool) -> bool:
+    from memory.long_memory import maybe_handle_teaching_request
+
+    teaching_response = maybe_handle_teaching_request(user_input)
+    if teaching_response:
+        output_response(teaching_response, voice_mode)
+        return True
+
     correction_response = maybe_learn_correction_for_last_voice(user_input)
     if correction_response:
         output_response(correction_response, voice_mode)
@@ -1326,21 +1337,27 @@ def handle_user_turn(
     voice_mode: bool,
     hotword_mode: bool,
 ) -> bool:
-    return handle_user_turn_core(
-        user_input,
-        queued_user_input=queued_user_input,
-        voice_mode=voice_mode,
-        hotword_mode=hotword_mode,
-        handlers=TurnFlowHandlers(
-            record_user_turn_start=record_user_turn_start,
-            handle_pre_route_command=handle_pre_route_command,
-            handle_interactive_command=handle_interactive_command,
-            handle_direct_response_command=handle_direct_response_command,
-            normalize_user_command=normalize_user_command,
-            handle_macro_command=handle_macro_command,
-            handle_routed_command=handle_routed_command,
-        ),
-    )
+    ui_voice_override = bool(assistant_state.ui_response_voice_active and queued_user_input)
+    effective_voice_mode = bool(voice_mode or ui_voice_override)
+    try:
+        return handle_user_turn_core(
+            user_input,
+            queued_user_input=queued_user_input,
+            voice_mode=effective_voice_mode,
+            hotword_mode=hotword_mode,
+            handlers=TurnFlowHandlers(
+                record_user_turn_start=record_user_turn_start,
+                handle_pre_route_command=handle_pre_route_command,
+                handle_interactive_command=handle_interactive_command,
+                handle_direct_response_command=handle_direct_response_command,
+                normalize_user_command=normalize_user_command,
+                handle_macro_command=handle_macro_command,
+                handle_routed_command=handle_routed_command,
+            ),
+        )
+    finally:
+        if ui_voice_override:
+            assistant_state.ui_response_voice_active = False
 
 
 def read_next_turn_input(*, voice_mode: bool, hotword_mode: bool, voice_paused: bool):
@@ -1359,6 +1376,7 @@ def read_next_turn_input(*, voice_mode: bool, hotword_mode: bool, voice_paused: 
         conversation_listener=listen_conversation_once,
         unreliable_conversation_filter=is_unreliable_conversation_text,
         transcription_artifact_filter=is_transcription_artifact,
+        ui_only=UI_ONLY_MODE,
     )
     assistant_state.apply_voice_cycle_result(result)
     if result.hotword_ui_enabled is not None:

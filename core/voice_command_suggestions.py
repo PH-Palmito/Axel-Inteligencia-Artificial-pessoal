@@ -179,12 +179,16 @@ def maybe_normalize_voice_command(
     apply_correction: ApplyVoiceCorrection,
     route_command: RouteCommand,
 ) -> str:
-    if not voice_mode:
-        return user_input
-
     learned = apply_correction(user_input)
     if learned:
-        return learned
+        # Corrections are explicit user-taught mappings. They remain useful
+        # when a command comes from the panel rather than the microphone,
+        # provided the learned meaning is a real command.
+        if voice_mode or route_command(learned).get("intent") != "respond":
+            return learned
+
+    if not voice_mode:
+        return user_input
 
     normalized_input = normalize_text(user_input)
     if normalized_input.startswith(CONTEXTUAL_FOLLOWUP_PREFIXES):

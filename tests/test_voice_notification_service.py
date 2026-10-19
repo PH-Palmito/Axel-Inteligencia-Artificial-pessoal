@@ -76,13 +76,14 @@ class VoiceNotificationServiceTests(unittest.TestCase):
             )
             self.assertFalse(plan.should_speak)
 
-    def test_low_priority_success_does_not_speak(self):
+    def test_completed_background_task_can_be_spoken_when_enabled(self):
         plan = plan_background_voice_notification(
             {"name": "unit_task", "status": "succeeded", "message": "ok"},
             {"voice_notifications_enabled": True, "mode": "comando"},
         )
 
-        self.assertFalse(plan.should_speak)
+        self.assertTrue(plan.should_speak)
+        self.assertEqual(plan.text, "unit_task terminou. ok")
 
     def test_speak_next_pending_voice_notification_speaks_one_item(self):
         spoken = []

@@ -46,8 +46,8 @@
         background:
           radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.12), transparent 28rem),
           radial-gradient(circle at 50% 120%, rgba(20, 184, 166, 0.06), transparent 32rem),
-          linear-gradient(rgba(93, 142, 183, 0.024) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(93, 142, 183, 0.02) 1px, transparent 1px),
+          linear-gradient(rgba(93, 142, 183, 0.018) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(93, 142, 183, 0.015) 1px, transparent 1px),
           #03070f;
         background-size: auto, auto, 112px 112px, 112px 112px, auto;
       }
@@ -123,7 +123,7 @@
         content: "";
         position: absolute;
         inset: -1px;
-        border-radius: 8px;
+        border-radius: 14px;
         background: linear-gradient(135deg, rgba(125, 211, 252, 0.2), rgba(96, 165, 250, 0.03) 48%, rgba(45, 212, 191, 0.12));
         opacity: 0.68;
         pointer-events: none;
@@ -193,7 +193,7 @@
         padding: 6px 7px;
         color: var(--soft);
         border: 1px solid rgba(148, 204, 231, 0.12);
-        border-radius: 6px;
+        border-radius: 9px;
         background: rgba(4, 10, 17, 0.36);
       }
 
@@ -848,6 +848,42 @@
         box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.12), 0 0 18px rgba(14, 165, 233, 0.1);
       }
 
+      .response-mode {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid rgba(125, 211, 252, 0.12);
+        border-radius: 10px;
+        background: rgba(3, 11, 20, 0.56);
+      }
+
+      .response-mode button {
+        min-width: 54px;
+        height: 28px;
+        padding: 0 8px;
+        color: var(--dim);
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .response-mode button:hover,
+      .response-mode button.active {
+        color: var(--text);
+        background: rgba(56, 189, 248, 0.16);
+        box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.16), 0 0 14px rgba(14, 165, 233, 0.1);
+      }
+
+      .response-mode button[data-response-mode="voice"].active {
+        color: #d9fff5;
+        background: rgba(45, 212, 191, 0.15);
+      }
+
       .chat-shell .attach-button,
       .chat-shell button.primary {
         width: 42px;
@@ -939,16 +975,17 @@
         transform: translateY(-50%);
         display: flex;
         flex-direction: column;
-        gap: 18px;
-        width: 42px;
+        gap: 12px;
+        width: 48px;
         min-width: 0;
         align-items: center;
         justify-content: center;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: none;
-        backdrop-filter: none;
+        padding: 12px 6px;
+        border: 1px solid rgba(125, 211, 252, 0.11);
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(8, 22, 34, 0.52), rgba(4, 11, 19, 0.28));
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        backdrop-filter: blur(16px) saturate(125%);
       }
 
       .dock button {
@@ -962,7 +999,8 @@
         color: var(--soft);
         background: transparent;
         border: 0;
-        border-radius: 8px;
+        border-radius: 11px;
+        transition: color 160ms ease, background 160ms ease, transform 160ms ease;
         cursor: pointer;
       }
 
@@ -983,7 +1021,19 @@
 
       .dock button.active {
         color: var(--text);
-        background: transparent;
+        background: rgba(56, 189, 248, 0.1);
+        transform: translateX(1px);
+      }
+
+      .chat-shell .response-mode {
+        align-self: center;
+        flex: 0 0 auto;
+      }
+
+      .dock button:hover {
+        color: var(--text);
+        background: rgba(125, 211, 252, 0.08);
+        transform: translateX(1px);
       }
 
       .dock button[data-panel="midia"] { --nav-accent: #a78bfa; }
@@ -1020,7 +1070,7 @@
         transform: translateY(8px);
         transition: opacity 90ms ease, transform 90ms ease, visibility 0s linear 90ms;
         border: 1px solid rgba(148, 204, 231, 0.16);
-        border-radius: 8px;
+        border-radius: 18px;
         background:
           linear-gradient(145deg, rgba(23, 53, 70, 0.52), rgba(9, 17, 27, 0.68)),
           rgba(8, 16, 25, 0.68);
@@ -1261,7 +1311,7 @@
         display: grid;
         place-items: center;
         border: 1px solid rgba(148, 204, 231, 0.14);
-        border-radius: 8px;
+        border-radius: 14px;
         background:
           radial-gradient(circle at 50% 50%, rgba(96, 165, 250, 0.28), transparent 38%),
           linear-gradient(rgba(58, 122, 169, 0.08) 1px, transparent 1px),
@@ -2283,6 +2333,28 @@
         0%, 100% { height: 6px; }
         45% { height: 24px; }
       }
+      .visual-form-options button, .visual-rotation button { border-radius: 6px; }
+      .visual-trigger::before, .visual-trigger::after,
+      .chat-launcher::before, .chat-launcher::after { display: none; }
+      .visual-trigger, .chat-launcher { color: #c9ddf3; }
+      button .lucide { width: 18px; height: 18px; stroke-width: 1.6; flex-shrink: 0; }
+      .dock button { display: grid; place-items: center; }
+      .chat-launcher { width: 40px; height: 40px; min-width: 40px; min-height: 40px; box-shadow: none; background: rgba(8, 20, 31, 0.8); }
+      .chat-shell button.primary::before { display: none; }
+      .chat-shell button.primary { display: grid; place-items: center; }
+      .hud-status-strip { box-shadow: none; background: rgba(6, 15, 24, 0.38); }
+      @media (max-width: 720px) {
+        .settings-shell { right: 14px; top: 14px; }
+        .hud-status-strip { left: 14px; right: 14px; top: 72px; max-width: none; transform: none; flex-wrap: wrap; gap: 5px 8px; padding: 7px 9px; }
+        .hud-status-chip { font-size: 10px; }
+        .hud-status-chip strong { font-size: 10px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+        .hud-status-divider { height: 12px; }
+        .visual-controls { width: min(250px, calc(100vw - 86px)); }
+        .chat-status-wrap { gap: 8px; }
+        .chat-shell .quick-command { gap: 5px; }
+        .chat-shell .response-mode button { padding: 7px 6px; }
+        .chat-shell #commandInput { min-width: 0; font-size: 12px; }
+      }
     </style>
   </head>
   <body>
@@ -2316,7 +2388,7 @@
         <section class="visual-controls" id="visualControls" aria-label="Visual do Axel">
           <span class="visual-controls-title">Forma neural</span>
           <div class="visual-form-options" role="group" aria-label="Escolher forma">
-            <button type="button" data-brain-form="circle">Círculo</button>
+            <button type="button" data-brain-form="circle" title="Núcleo volumétrico">Núcleo</button>
             <button type="button" data-brain-form="stellar">Esfera</button>
             <button type="button" data-brain-form="orbital">Anel</button>
             <button type="button" data-brain-form="brain">Cérebro</button>
@@ -2380,12 +2452,17 @@
             </svg>
             <span class="attach-count" id="attachCount">0</span>
           </button>
+          <div class="response-mode" role="group" aria-label="Tipo de resposta">
+            <button type="button" data-response-mode="text" aria-pressed="true" title="Responder por escrito">Texto</button>
+            <button type="button" data-response-mode="voice" aria-pressed="false" title="Responder falando">Voz</button>
+          </div>
           <input id="commandInput" placeholder="Escreva uma mensagem" />
           <button id="sendCommand" class="primary" type="button">Enviar</button>
         </form>
       </section>
 
       <nav class="dock">
+        <button id="openInternalBrowser" type="button" title="Navegador interno" aria-label="Navegador interno"><i data-lucide="globe"></i><span>Pesquisar</span></button>
         <button type="button" data-panel="midia" title="Mídia" aria-label="Mídia">♪<span>Mídia</span></button>
         <button type="button" data-panel="tempo" title="Tempo" aria-label="Tempo">☁<span>Tempo</span></button>
         <button type="button" data-panel="carteira" title="Carteira" aria-label="Carteira">↗<span>Carteira</span></button>
@@ -2885,6 +2962,7 @@
     </main>
 
     <script src="vendor/three.min.js"></script>
+    <script src="vendor/lucide.min.js"></script>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>
       let bridge = null;
@@ -2916,6 +2994,7 @@
       let dragState = null;
       let commandDeckFilter = "todos";
       let commandDeckSearch = "";
+      let responseMode = "text";
       const pendingCommandButtons = new Set();
       const pendingChatMessages = [];
 
@@ -2997,8 +3076,9 @@
       let ctx = null;
       let threeHud = null;
       let threeHudFailed = false;
-      const brainView = { form: "circle", yaw: 0, pitch: -0.08, targetYaw: 0, targetPitch: -0.08, autoRotate: true };
+      const brainView = { form: "circle", yaw: 0, pitch: -0.08, targetYaw: 0, targetPitch: -0.08, pointerX: 0, pointerY: 0, targetPointerX: 0, targetPointerY: 0, autoRotate: true };
       let brainDrag = null;
+      const neuralPointer = { active: false, x: 0, y: 0 };
 
       function seededRandom(seed) {
         let state = seed >>> 0;
@@ -3034,12 +3114,14 @@
           brain[offset + 2] += Math.sin(theta * 7.1 + vertical * 2.8) * 0.032 * horizontal;
           if (index % 17 === 0) { brain[offset] *= 0.62; brain[offset + 1] -= 0.42; brain[offset + 2] *= 0.68; }
 
-          const circleBand = index % 5;
-          const circleAngle = (index / count) * Math.PI * 2 * 5 + circleBand * 0.09;
-          const circleRadius = 0.88 + circleBand * 0.035 + Math.sin(circleAngle * 6) * 0.012;
-          circle[offset] = Math.cos(circleAngle) * circleRadius * 1.1;
-          circle[offset + 1] = Math.sin(circleAngle) * circleRadius * 0.72;
-          circle[offset + 2] = (random() - 0.5) * 0.045;
+          // The linked population occupies the same layered volume as the free neurons.
+          const circleAngle = index * (Math.PI * (3 - Math.sqrt(5))) + random() * 0.08;
+          const nucleusY = random() * 2 - 1;
+          const nucleusRing = Math.sqrt(1 - nucleusY * nucleusY);
+          const circleRadius = index % 5 === 0 ? 0.2 + random() * 0.25 : 0.6 + random() * 0.6;
+          circle[offset] = Math.cos(circleAngle) * nucleusRing * circleRadius;
+          circle[offset + 1] = nucleusY * circleRadius;
+          circle[offset + 2] = Math.sin(circleAngle) * nucleusRing * circleRadius;
 
           const goldenAngle = Math.PI * (3 - Math.sqrt(5));
           const sphereT = (index + 0.5) / count;
@@ -3054,34 +3136,82 @@
           stellar[offset + 1] = sphereY * shellRadius * 0.94 + Math.sin(sphereTheta * 2) * 0.018;
           stellar[offset + 2] = Math.sin(sphereTheta) * sphereRing * shellRadius * 1.08;
 
-          const orbitBand = index % 7;
-          const orbitAngle = (index / count) * Math.PI * 2 * 7 + orbitBand * 0.18;
-          const ringRadius = 1.04 + Math.sin(orbitAngle * 3) * 0.035 + random() * 0.035;
-          const ringThickness = (random() - 0.5) * (0.1 + orbitBand * 0.012);
-          orbital[offset] = Math.cos(orbitAngle) * ringRadius * 1.38;
-          orbital[offset + 1] = ringThickness + Math.sin(orbitAngle * 2 + orbitBand) * 0.055;
-          orbital[offset + 2] = Math.sin(orbitAngle) * ringRadius * 0.5 + (random() - 0.5) * 0.08;
+          // A genuine torus: the wide major radius preserves an empty centre,
+          // while the tube gives the neural ring visible depth as it turns.
+          const torusAngle = (index / count) * Math.PI * 2;
+          const tubeAngle = index * goldenAngle * 1.7 + random() * 0.16;
+          const majorRadius = 0.98 + Math.sin(torusAngle * 5) * 0.025 + (random() - 0.5) * 0.04;
+          const tubeRadius = 0.19 + random() * 0.07;
+          const torusRadius = majorRadius + Math.cos(tubeAngle) * tubeRadius;
+          orbital[offset] = Math.cos(torusAngle) * torusRadius * 1.12;
+          orbital[offset + 1] = Math.sin(torusAngle) * torusRadius * 0.94;
+          orbital[offset + 2] = Math.sin(tubeAngle) * tubeRadius * 1.48;
         }
-        return { brain, circle, stellar, orbital };
+        const spread = (layout, amount) => {
+          for (let index = 0; index < layout.length; index += 1) layout[index] *= amount;
+          return layout;
+        };
+        return {
+          brain: spread(brain, 1.26),
+          circle: spread(circle, 1),
+          stellar: spread(stellar, 1.3),
+          orbital: spread(orbital, 1.22),
+        };
       }
 
-      function createNeuralCore(count = 420) {
+      function createNeuralCore(count = 380) {
         const layouts = createBrainLayouts(count);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(layouts.brain.slice(), 3));
         const colors = new Float32Array(count * 3);
-        for (let index = 0; index < count; index += 1) colors.set(index % 7 === 0 ? [0.33, 0.92, 0.76] : [0.42, 0.72, 1], index * 3);
+        const isSatellite = (index) => index % 7 === 0 || index % 31 === 0;
+        for (let index = 0; index < count; index += 1) {
+          colors.set(isSatellite(index) ? [0.31, 0.9, 0.75] : [0.42, 0.72, 1], index * 3);
+        }
         geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-        const material = new THREE.PointsMaterial({ size: 0.039, transparent: true, opacity: 0.96, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+        const sizes = Float32Array.from({ length: count }, (_, index) => 0.7 + seededRandom(index + 43)() * 0.7);
+        geometry.setAttribute("neuronScale", new THREE.BufferAttribute(sizes, 1));
+        const material = new THREE.ShaderMaterial({
+          uniforms: { tint: { value: new THREE.Color(0x87caff) }, neuronSize: { value: 0.039 }, viewportHeight: { value: window.innerHeight }, opacity: { value: 0.96 }, minimumSize: { value: 2.8 } },
+          vertexShader: `
+            attribute float neuronScale;
+            attribute vec3 color;
+            uniform float neuronSize;
+            uniform float viewportHeight;
+            uniform float minimumSize;
+            varying vec3 neuronColor;
+            varying float depthOpacity;
+            void main() {
+              vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+              gl_Position = projectionMatrix * viewPosition;
+              gl_PointSize = clamp(neuronScale * neuronSize * viewportHeight / max(1.0, -viewPosition.z), minimumSize, 10.0);
+              neuronColor = color;
+              depthOpacity = clamp(1.35 - (-viewPosition.z) * 0.085, 0.35, 1.0);
+            }`,
+          fragmentShader: `
+            uniform vec3 tint;
+            uniform float opacity;
+            varying vec3 neuronColor;
+            varying float depthOpacity;
+            void main() {
+              float radius = length(gl_PointCoord - vec2(0.5));
+              if (radius > 0.5) discard;
+              float body = 1.0 - smoothstep(0.22, 0.5, radius);
+              gl_FragColor = vec4(neuronColor * tint * (0.85 + body * 0.5), body * opacity * depthOpacity);
+              #include <colorspace_fragment>
+            }`,
+          transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+        });
         const points = new THREE.Points(geometry, material);
 
-        function buildConnections(layout, nearest = 4, maxDistance = 0.2, bridgeCenter = false) {
+        function buildConnections(layout, nearest = 2, maxDistance = 0.2, bridgeCenter = false) {
           const links = [];
           for (let index = 0; index < count; index += 1) {
+            if (isSatellite(index)) continue;
             const candidates = [];
             const offset = index * 3;
             for (let other = 0; other < count; other += 1) {
-              if (other === index) continue;
+              if (other === index || isSatellite(other)) continue;
               const otherOffset = other * 3;
               const dx = layout[offset] - layout[otherOffset];
               const dy = layout[offset + 1] - layout[otherOffset + 1];
@@ -3092,15 +3222,19 @@
               .sort((a, b) => a[0] - b[0])
               .slice(0, nearest)
               .filter(([distance]) => distance < maxDistance)
-              .forEach(([, other]) => { if (other > index) links.push(index, other); });
+              .forEach(([, other]) => {
+                // Keep part of the neural population deliberately unlinked.
+                if (other > index && (index * 11 + other * 7) % 5 !== 0) links.push(index, other);
+              });
           }
           if (bridgeCenter) {
             for (let index = 0; index < count; index += 2) {
               const offset = index * 3;
-              if (Math.abs(layout[offset]) > 0.38 || index % 10 !== 0) continue;
+              if (isSatellite(index) || Math.abs(layout[offset]) > 0.46 || index % 16 !== 0) continue;
               let nearestIndex = -1;
               let nearestDistance = Infinity;
               for (let other = 1; other < count; other += 2) {
+                if (isSatellite(other)) continue;
                 const otherOffset = other * 3;
                 const dx = layout[offset] - layout[otherOffset];
                 const dy = layout[offset + 1] - layout[otherOffset + 1];
@@ -3111,31 +3245,40 @@
                   nearestIndex = other;
                 }
               }
-              if (nearestIndex >= 0 && nearestDistance < 0.32) links.push(index, nearestIndex);
+              if (nearestIndex >= 0 && nearestDistance < 0.42) links.push(index, nearestIndex);
             }
           }
           return links;
         }
         const connectionsByLayout = {
-          brain: buildConnections(layouts.brain, 4, 0.2, true),
-          circle: buildConnections(layouts.circle, 3, 0.12),
-          stellar: buildConnections(layouts.stellar, 5, 0.13),
-          orbital: buildConnections(layouts.orbital, 3, 0.12),
+          brain: buildConnections(layouts.brain, 2, 0.24, true),
+          circle: buildConnections(layouts.circle, 2, 0.25),
+          stellar: buildConnections(layouts.stellar, 2, 0.19),
+          orbital: buildConnections(layouts.orbital, 2, 0.16),
         };
-        const maxConnectionPoints = Object.values(connectionsByLayout).reduce((largest, links) => Math.max(largest, links.length), 0);
+        const restingPairs = new Set();
+        for (let index = 0; index < connectionsByLayout.circle.length; index += 2) restingPairs.add(`${connectionsByLayout.circle[index]}:${connectionsByLayout.circle[index + 1]}`);
+        const activeCircleConnections = connectionsByLayout.circle.slice();
+        const candidates = buildConnections(layouts.circle, 4, 0.4);
+        for (let index = 0; index < candidates.length; index += 2) {
+          if (!restingPairs.has(`${candidates[index]}:${candidates[index + 1]}`)) activeCircleConnections.push(candidates[index], candidates[index + 1]);
+        }
+        const maxConnectionPoints = Math.max(activeCircleConnections.length, ...Object.values(connectionsByLayout).map((links) => links.length));
         const connections = connectionsByLayout.brain;
         const lineGeometry = new THREE.BufferGeometry();
         lineGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(maxConnectionPoints * 3), 3));
-        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x4ba9ff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
+        lineGeometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(maxConnectionPoints * 3), 3));
+        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x4ba9ff, vertexColors: true, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
         const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
         lines.geometry.setDrawRange(0, connections.length);
-        return { points, lines, layouts, connections, connectionsByLayout, maxConnectionPoints };
+        return { points, lines, layouts, connections, connectionsByLayout, activeCircleConnections, activation: 0, maxConnectionPoints, isSatellite, form: null, transitionStart: 0, transitionFrom: layouts.brain.slice(), velocities: new Float32Array(count * 3), pointerLocal: new THREE.Vector3(), pointerWorld: new THREE.Vector3(), raycaster: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0) };
       }
 
-      function updateNeuralConnections(neural) {
+      function updateNeuralConnections(neural, time = 0, activity = 0.36, transition = 1) {
         const positions = neural.points.geometry.attributes.position.array;
         const lines = neural.lines.geometry.attributes.position.array;
         const connections = neural.connections || [];
+        const lineColors = neural.lines.geometry.attributes.color.array;
         for (let index = 0; index < neural.maxConnectionPoints; index += 1) {
           const lineOffset = index * 3;
           const pointIndex = connections[index];
@@ -3149,9 +3292,149 @@
           lines[lineOffset] = positions[positionOffset];
           lines[lineOffset + 1] = positions[positionOffset + 1];
           lines[lineOffset + 2] = positions[positionOffset + 2];
+          const partnerOffset = connections[index ^ 1] * 3;
+          const distance = Math.hypot(positions[positionOffset] - positions[partnerOffset], positions[positionOffset + 1] - positions[partnerOffset + 1], positions[positionOffset + 2] - positions[partnerOffset + 2]);
+          const life = Math.max(0, Math.sin(time * 0.65 + Math.floor(index / 2) * 2.39));
+          const signal = Math.pow(Math.max(0, Math.sin(time * (1.2 + activity) - positions[positionOffset] * 3)), 8);
+          const extraLink = neural.form === "circle" && index >= neural.connectionsByLayout.circle.length;
+          const activationFade = extraLink ? neural.activation : 1;
+          const strength = (0.06 + life * 0.7 + signal * activity * 0.3) * Math.max(0, 1 - distance / (0.6 + neural.activation * 0.3)) * transition * activationFade;
+          lineColors[lineOffset] = strength * 0.6;
+          lineColors[lineOffset + 1] = strength * 0.82;
+          lineColors[lineOffset + 2] = strength;
         }
         neural.lines.geometry.setDrawRange(0, connections.length);
         neural.lines.geometry.attributes.position.needsUpdate = true;
+        neural.lines.geometry.attributes.color.needsUpdate = true;
+      }
+
+      function createNucleusFlow(sourceMaterial) {
+        const count = 2200;
+        const trailLength = 3;
+        const seeds = new Float32Array(count * trailLength * 4);
+        const colors = new Float32Array(count * trailLength * 3);
+        const sizes = new Float32Array(count * trailLength);
+        const tails = new Float32Array(count * trailLength);
+        const offsets = new Float32Array(count * trailLength * 2);
+        const random = seededRandom(4816);
+        for (let index = 0; index < count; index += 1) {
+          const theta = random() * Math.PI * 2;
+          const layer = index % 10;
+          const structured = layer >= 5 && layer < 9;
+          const latitude = structured ? (Math.floor(random() * 19) / 18 - 0.5) * 1.86 + (random() - 0.5) * 0.012 : random() * 1.96 - 0.98;
+          const radius = layer < 2 ? 0.12 + Math.cbrt(random()) * 0.23 : layer < 5 ? 0.48 + random() * 0.43 : layer < 9 ? (layer % 2 === 0 ? 1.08 : 1.26) + random() * 0.012 : 1.3 + random() * 0.16;
+          const speed = 0.6 + random() * 0.6;
+          const size = 0.65 + random() * 0.85;
+          for (let tail = 0; tail < trailLength; tail += 1) {
+            const slot = index * trailLength + tail;
+            seeds.set([theta, latitude, radius, speed], slot * 4);
+            const brightness = [1, 0.38, 0.12][tail] * (0.7 + random() * 0.5) * (radius < 0.4 ? 1.25 : 1);
+            colors.set([brightness * (radius < 0.4 ? 0.78 : 0.22), brightness * (radius < 0.4 ? 0.93 : 0.48 + random() * 0.28), brightness], slot * 3);
+            sizes[slot] = size * (1 - tail * 0.22);
+            tails[slot] = tail;
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * trailLength * 3), 3));
+        geometry.setAttribute("flowSeed", new THREE.BufferAttribute(seeds, 4));
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute("neuronScale", new THREE.BufferAttribute(sizes, 1));
+        geometry.setAttribute("tail", new THREE.BufferAttribute(tails, 1));
+        geometry.setAttribute("nodeOffset", new THREE.BufferAttribute(offsets, 2));
+        const material = sourceMaterial.clone();
+        material.uniforms.neuronSize.value = 0.023;
+        material.uniforms.minimumSize.value = 1.3;
+        material.uniforms.tint.value.set("#9ac7ff");
+        material.uniforms.opacity.value = 0;
+        material.uniforms.flowTime = { value: 0 };
+        material.uniforms.activity = { value: 0.36 };
+        material.uniforms.activation = { value: 0 };
+        material.uniforms.pointer = { value: new THREE.Vector3() };
+        material.uniforms.pointerActive = { value: 0 };
+        material.vertexShader = `
+          attribute vec4 flowSeed;
+          attribute float tail;
+          attribute vec2 nodeOffset;
+          attribute float neuronScale;
+          attribute vec3 color;
+          uniform float flowTime;
+          uniform float activity;
+          uniform float activation;
+          uniform float neuronSize;
+          uniform float minimumSize;
+          uniform float viewportHeight;
+          uniform vec3 pointer;
+          uniform float pointerActive;
+          varying vec3 neuronColor;
+          varying float depthOpacity;
+          void main() {
+            float t = flowTime - tail * 0.028;
+            float inner = 1.0 - smoothstep(0.35, 0.55, flowSeed.z);
+            float direction = flowSeed.w > 0.9 ? 1.0 : -1.0;
+            float angle = flowSeed.x + t * (0.13 + flowSeed.w * 0.11 + inner * 0.3) * direction + nodeOffset.x;
+            float latitude = clamp(flowSeed.y + nodeOffset.y + sin(t * 0.55 + flowSeed.x * 2.0) * 0.055, -0.99, 0.99);
+            float horizontal = sqrt(1.0 - latitude * latitude);
+            float radial = flowSeed.z * (1.0 + activation * mix(0.26, 0.12, inner)) * (1.0 + sin(t * 1.3 - flowSeed.z * 4.0 + flowSeed.x) * (0.028 + activation * 0.025));
+            vec3 flowPosition = vec3(cos(angle) * horizontal, latitude, sin(angle) * horizontal) * radial;
+            float precession = floor((flowSeed.w - 0.6) * 6.0) * 0.62 + sin(t * 0.35 + flowSeed.z * 2.3) * 0.18;
+            flowPosition.xy = mat2(cos(precession), -sin(precession), sin(precession), cos(precession)) * flowPosition.xy;
+            flowPosition += vec3(sin(t * 0.83 + flowSeed.x * 3.0), cos(t * 0.7 + flowSeed.y * 4.0), sin(t * 0.61 + flowSeed.x)) * (0.018 + flowSeed.z * 0.018 + activation * 0.045);
+            vec3 delta = pointer - flowPosition;
+            float proximity = pow(max(0.0, 1.0 - length(delta.xy) / 0.65), 2.0) * pointerActive;
+            flowPosition.xy += delta.xy * proximity * 0.28;
+            flowPosition.z += proximity * 0.09;
+            vec4 viewPosition = modelViewMatrix * vec4(flowPosition, 1.0);
+            gl_Position = projectionMatrix * viewPosition;
+            gl_PointSize = clamp(neuronScale * neuronSize * viewportHeight / max(1.0, -viewPosition.z), minimumSize, 6.0);
+            float signal = pow(max(0.0, sin(radial * 6.0 - t * (2.0 + activity) + angle)), 5.0);
+            neuronColor = color * (0.8 + activation * 0.18 + signal * (0.85 + activation * 0.45) + proximity * 0.7);
+            depthOpacity = clamp(1.4 - (-viewPosition.z) * 0.075, 0.4, 1.0);
+          }`;
+        const points = new THREE.Points(geometry, material);
+        points.frustumCulled = false;
+        points.visible = false;
+        // Broken local paths share the neurons' motion; none form a solid hoop.
+        const pathSeeds = [], pathColors = [], pathOffsets = [];
+        for (let index = 0; index < count; index += 3) {
+          const slot = index * trailLength;
+          const seed = Array.from(seeds.subarray(slot * 4, slot * 4 + 4));
+          if (index % 11 === 0 || (seed[2] < 0.4 && index % 2 === 0)) continue;
+          const length = 0.08 + random() * (seed[2] < 0.4 ? 0.42 : 0.26);
+          const bend = (random() - 0.5) * 0.08;
+          const path = [[0, 0], [length * 0.25, 0], [length * 0.5, 0], [length * 0.75, 0], [length, 0], [length, bend], [length * 1.15, bend]];
+          for (let edge = 0; edge < path.length - 1; edge += 1) {
+            for (const endpoint of [path[edge], path[edge + 1]]) {
+              pathSeeds.push(...seed);
+              pathOffsets.push(...endpoint);
+              pathColors.push(...(seed[2] > 1.1 ? [0.18, 0.43, 0.9] : [0.26, 0.64, 1]));
+            }
+          }
+        }
+        const pathGeometry = new THREE.BufferGeometry();
+        const vertices = pathSeeds.length / 4;
+        pathGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(vertices * 3), 3));
+        pathGeometry.setAttribute("flowSeed", new THREE.BufferAttribute(new Float32Array(pathSeeds), 4));
+        pathGeometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pathColors), 3));
+        pathGeometry.setAttribute("nodeOffset", new THREE.BufferAttribute(new Float32Array(pathOffsets), 2));
+        pathGeometry.setAttribute("tail", new THREE.BufferAttribute(new Float32Array(vertices), 1));
+        pathGeometry.setAttribute("neuronScale", new THREE.BufferAttribute(new Float32Array(vertices).fill(1), 1));
+        const pathMaterial = material.clone();
+        pathMaterial.uniforms = material.uniforms;
+        pathMaterial.fragmentShader = `
+          uniform vec3 tint;
+          uniform float opacity;
+          uniform float activation;
+          varying vec3 neuronColor;
+          varying float depthOpacity;
+          void main() {
+            gl_FragColor = vec4(neuronColor * tint, opacity * depthOpacity * (0.52 + activation * 0.2));
+            #include <colorspace_fragment>
+          }`;
+        const paths = new THREE.LineSegments(pathGeometry, pathMaterial);
+        paths.frustumCulled = false;
+        points.add(paths);
+        points.userData.paths = paths;
+        return points;
       }
 
       function resizeCanvas() {
@@ -3162,7 +3445,11 @@
           threeHud.renderer.setPixelRatio(dpr);
           threeHud.renderer.setSize(width, height, false);
           threeHud.camera.aspect = width / height;
-          threeHud.camera.position.z = height > width ? 9.2 : 6.2;
+          const horizontalFit = 4.4 / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * width / height);
+          threeHud.camera.position.z = Math.max(6.2, horizontalFit);
+          threeHud.camera.userData.restDistance = threeHud.camera.position.z;
+          threeHud.neural.points.material.uniforms.viewportHeight.value = height * dpr;
+          threeHud.nucleusFlow.material.uniforms.viewportHeight.value = height * dpr;
           threeHud.camera.updateProjectionMatrix();
           return;
         }
@@ -3223,7 +3510,8 @@
       function statusPalette(status) {
         const value = String(status || "").toUpperCase();
         if (["RESPOSTA", "CONVERSA"].includes(value)) return ["#a9e8ff", "#38bdf8"];
-        if (["COMANDO", "ATIVA"].includes(value)) return ["#60a5fa", "#93c5fd"];
+        if (["COMANDO", "PENSANDO", "PROCESSANDO"].includes(value)) return ["#f4ca78", "#a9d8ed"];
+        if (["ATIVA", "ESCUTANDO", "OUVINDO"].includes(value)) return ["#54e6c2", "#a4f4e0"];
         if (value === "DITADO") return ["#54e6c2", "#60a5fa"];
         if (value === "PAUSADA") return ["#35506d", "#617087"];
         return ["#2563eb", "#60a5fa"];
@@ -3373,6 +3661,8 @@
           const neural = createNeuralCore();
           updateNeuralConnections(neural);
           root.add(neural.lines, neural.points);
+          const nucleusFlow = createNucleusFlow(neural.points.material);
+          root.add(nucleusFlow);
 
           const glow = new THREE.Mesh(
             new THREE.SphereGeometry(0.92, 48, 32),
@@ -3431,7 +3721,7 @@
           rim.position.set(2.3, -0.6, 2.4);
           scene.add(ambient, key, rim);
 
-          threeHud = { renderer, scene, camera, root, focusRig, starfield, grid, core, neural, glow, stellarCore, rings, stellarMeridians, orbiters, sideBars, key, rim };
+          threeHud = { renderer, scene, camera, root, focusRig, starfield, grid, core, neural, nucleusFlow, glow, stellarCore, rings, stellarMeridians, orbiters, sideBars, key, rim };
           stage.classList.add("three-ready");
           window.__axelHudMode = "three";
           resizeCanvas();
@@ -3456,18 +3746,18 @@
         const isRing = brainView.form === "orbital";
         const isBrain = brainView.form === "brain";
         const isCircle = brainView.form === "circle";
-        const primaryColor = new THREE.Color(isStellar ? "#60a5fa" : primary);
-        const secondaryColor = new THREE.Color(isStellar ? "#38bdf8" : secondary);
+        const primaryColor = new THREE.Color(primary);
+        const secondaryColor = new THREE.Color(secondary);
         const tertiaryColor = new THREE.Color(isStellar ? "#93c5fd" : "#d946ef");
         let intensity = 0.36;
         let speed = 1;
         if (["RESPOSTA", "CONVERSA"].includes(status)) {
           intensity = 1;
           speed = 1.58;
-        } else if (status === "DITADO") {
+        } else if (["DITADO", "ESCUTANDO", "OUVINDO"].includes(status)) {
           intensity = 0.76;
           speed = 1.28;
-        } else if (["COMANDO", "ATIVA"].includes(status)) {
+        } else if (["COMANDO", "ATIVA", "PENSANDO", "PROCESSANDO"].includes(status)) {
           intensity = 0.66;
         } else if (status === "PAUSADA") {
           intensity = 0.18;
@@ -3475,23 +3765,31 @@
         }
 
         const time = nextVisualTime(timestamp) * 0.001;
+        const listening = ["DITADO", "ATIVA", "ESCUTANDO", "OUVINDO"].includes(status);
+        const thinking = ["COMANDO", "PENSANDO", "PROCESSANDO"].includes(status);
+        const active = listening || thinking || ["RESPOSTA", "CONVERSA"].includes(status);
+        const activation = threeHud.neural.activation += ((active ? 1 : 0) - threeHud.neural.activation) * 0.06;
         const switching = timestamp < panelSwitchingUntil;
         const motionScale = perf.reduceMotion ? Math.min(perf.animationScale, 0.42) : perf.animationScale;
-        const pulse = 1 + Math.sin(time * speed * 2.4) * (0.035 + intensity * 0.035);
+        const pulse = 1 + Math.sin(time * speed * (isCircle ? 2.8 : 2.4)) * (isCircle ? 0.045 + intensity * 0.045 : 0.035 + intensity * 0.035) * motionScale;
         const targetFocus = stage?.classList.contains("focus-mode") ? 1 : 0;
         focusProgress += (targetFocus - focusProgress) * 0.09;
         if (Math.abs(targetFocus - focusProgress) < 0.002) focusProgress = targetFocus;
         const smoothFocus = focusProgress * focusProgress * (3 - 2 * focusProgress);
         const chatOpen = !stage?.classList.contains("chat-hidden") && !stage?.classList.contains("page-mode");
 
-        threeHud.root.position.x = 1.95 * smoothFocus;
-        threeHud.root.position.y = -0.82 * smoothFocus + (chatOpen ? -0.32 : 0);
-        threeHud.root.scale.setScalar((1.18 - 0.38 * smoothFocus - (chatOpen ? 0.08 : 0)) * pulse);
+        brainView.pointerX += (brainView.targetPointerX - brainView.pointerX) * 0.07;
+        brainView.pointerY += (brainView.targetPointerY - brainView.pointerY) * 0.07;
+        threeHud.root.position.x = 1.95 * smoothFocus + brainView.pointerX * 0.24;
+        const mobile = window.innerWidth <= 720;
+        threeHud.root.position.y = -0.82 * smoothFocus + (chatOpen ? (mobile ? 1.75 : 1.05) : 0) - brainView.pointerY * 0.16;
+        threeHud.root.scale.setScalar((1.18 - 0.38 * smoothFocus - (chatOpen ? 0.22 : 0)) * pulse);
         brainView.yaw += (brainView.targetYaw - brainView.yaw) * 0.09;
         brainView.pitch += (brainView.targetPitch - brainView.pitch) * 0.09;
-        const automaticYaw = brainView.autoRotate ? time * 0.16 : 0;
-        threeHud.root.rotation.y = brainView.yaw + automaticYaw;
-        threeHud.root.rotation.x = brainView.pitch + Math.sin(time * 0.22) * 0.035;
+        const automaticYaw = brainView.autoRotate ? (isRing || isCircle ? Math.sin(time * 0.28 * motionScale) * 0.26 : time * 0.09 * motionScale) : 0;
+        threeHud.root.rotation.y = brainView.yaw + automaticYaw + brainView.pointerX * 0.2;
+        threeHud.root.rotation.x = brainView.pitch + Math.sin(time * (isCircle ? 0.62 : 0.22) * motionScale) * (isCircle && brainView.autoRotate ? 0.12 : 0.035) - brainView.pointerY * 0.14;
+        threeHud.root.rotation.z = brainView.autoRotate ? (isRing ? time * 0.13 * motionScale : isCircle ? Math.sin(time * 0.4 * motionScale) * 0.065 : 0) : 0;
         threeHud.core.rotation.x += 0.008 * motionScale * speed;
         threeHud.core.rotation.y += 0.011 * motionScale * speed;
         threeHud.core.visible = false;
@@ -3521,32 +3819,100 @@
         const neural = threeHud.neural;
         const neuralPositions = neural.points.geometry.attributes.position;
         const neuralTarget = neural.layouts[brainView.form] || neural.layouts.brain;
-        neural.connections = neural.connectionsByLayout[brainView.form] || neural.connectionsByLayout.brain;
+        if (neural.form !== brainView.form) {
+          neural.transitionFrom.set(neuralPositions.array);
+          neural.transitionStart = time;
+          neural.form = brainView.form;
+        }
+        const transitionProgress = Math.min(1, (time - neural.transitionStart) / (perf.reduceMotion ? 0.45 : 1.65));
+        const morph = transitionProgress * transitionProgress * transitionProgress * (transitionProgress * (transitionProgress * 6 - 15) + 10);
+        const arc = Math.sin(transitionProgress * Math.PI) * (perf.reduceMotion ? 0 : 0.16);
+        threeHud.root.updateMatrixWorld(true);
+        neural.raycaster.setFromCamera(new THREE.Vector2(neuralPointer.x, -neuralPointer.y), threeHud.camera);
+        const pointerHit = neuralPointer.active && !brainDrag && neural.raycaster.ray.intersectPlane(neural.plane, neural.pointerWorld);
+        if (pointerHit) neural.pointerLocal.copy(neural.pointerWorld).applyMatrix4(threeHud.root.matrixWorld.clone().invert());
+        neural.connections = isCircle && activation > 0.001 ? neural.activeCircleConnections : neural.connectionsByLayout[brainView.form] || neural.connectionsByLayout.brain;
+        const pointColors = neural.points.geometry.attributes.color.array;
         for (let index = 0; index < neuralPositions.count; index += 1) {
           const offset = index * 3;
           const drift = Math.sin(time * (1.25 + (index % 5) * 0.08) + index * 0.9) * (isStellar ? 0.004 : 0.008) * intensity;
           let targetX = neuralTarget[offset];
           let targetY = neuralTarget[offset + 1] + drift;
           let targetZ = neuralTarget[offset + 2];
-          if (isRing || isCircle) {
-            const twist = time * (0.85 + (index % 7) * 0.045) + index * 0.012;
-            const cos = Math.cos(twist);
-            const sin = Math.sin(twist);
-            const depthScale = isCircle ? 0.14 : 1;
-            targetX = neuralTarget[offset] * cos - neuralTarget[offset + 2] * sin * depthScale;
-            targetZ = neuralTarget[offset] * sin * depthScale + neuralTarget[offset + 2] * cos;
-            targetY += Math.sin(time * 2.2 + index * 0.19) * (isCircle ? 0.012 : 0.035);
+          const wave = Math.sin(time * (listening ? 3.4 : thinking ? 1.9 : 1.1) * motionScale - targetX * 3.2 + targetY * 2.1);
+          if (isStellar) {
+            const breath = 1 + wave * 0.025 * motionScale;
+            targetX *= breath; targetY *= breath; targetZ *= breath;
+          } else if (isCircle) {
+            const depth = Math.hypot(targetX, targetY, targetZ);
+            // Layers circulate at different speeds while retaining the nucleus volume.
+            const swirl = time * (0.24 + depth * 0.14) * motionScale + Math.sin(time * 0.85 * motionScale + depth * 2) * 0.12 * motionScale;
+            const breath = 1 + Math.sin(time * 2.1 * motionScale - depth * 2.8) * 0.04 * motionScale;
+            const oldX = targetX;
+            targetX = (oldX * Math.cos(swirl) - targetZ * Math.sin(swirl)) * breath;
+            targetZ = (oldX * Math.sin(swirl) + targetZ * Math.cos(swirl)) * breath;
+            targetY = targetY * breath + Math.sin(time * 1.1 * motionScale + index * 1.71) * 0.045 * motionScale;
+            const expansion = 1 + activation * 0.24;
+            targetX *= expansion; targetY *= expansion; targetZ *= expansion;
+          } else if (isBrain) {
+            targetY += wave * 0.012 * motionScale;
           }
-          neuralPositions.array[offset] += (targetX - neuralPositions.array[offset]) * 0.055;
-          neuralPositions.array[offset + 1] += (targetY - neuralPositions.array[offset + 1]) * 0.055;
-          neuralPositions.array[offset + 2] += (targetZ - neuralPositions.array[offset + 2]) * 0.055;
+          targetX = neural.transitionFrom[offset] * (1 - morph) + targetX * morph + arc * Math.sin(index * 1.71);
+          targetY = neural.transitionFrom[offset + 1] * (1 - morph) + targetY * morph + arc * Math.cos(index * 0.83);
+          targetZ = neural.transitionFrom[offset + 2] * (1 - morph) + targetZ * morph + arc * Math.sin(index * 0.43);
+          let proximity = 0;
+          if (pointerHit) {
+            const dx = neural.pointerLocal.x - targetX;
+            const dy = neural.pointerLocal.y - targetY;
+            const dz = neural.pointerLocal.z - targetZ;
+            proximity = Math.pow(Math.max(0, 1 - Math.hypot(dx, dy, dz * 0.35) / 0.7), 2);
+            targetX += dx * proximity * 0.32;
+            targetY += dy * proximity * 0.32;
+            targetZ += proximity * 0.08;
+          }
+          // A damped spring lets individual neurons settle after a morph or hover.
+          const targets = [targetX, targetY, targetZ];
+          for (let axis = 0; axis < 3; axis += 1) {
+            const slot = offset + axis;
+            neural.velocities[slot] = (neural.velocities[slot] + (targets[axis] - neuralPositions.array[slot]) * 0.045) * 0.72;
+            neuralPositions.array[slot] += neural.velocities[slot];
+          }
+          const signal = Math.pow(Math.max(0, wave), thinking ? 5 : 9);
+          const nucleusSignal = isCircle ? Math.pow(Math.max(0, Math.sin(time * 2.4 * motionScale - Math.hypot(targetX, targetY, targetZ) * 4.5)), 6) * 0.4 : 0;
+          const brightness = (isCircle ? 0.88 : 0.65) + signal * intensity * 0.7 + proximity * 0.55 + nucleusSignal;
+          const satellite = neural.isSatellite(index);
+          pointColors[offset] = brightness * (satellite ? 0.58 : 0.8);
+          pointColors[offset + 1] = brightness * (satellite ? 1 : 0.91);
+          pointColors[offset + 2] = brightness * (satellite ? 0.82 : 1);
         }
         neuralPositions.needsUpdate = true;
-        updateNeuralConnections(neural);
-        neural.points.material.color.lerp(secondaryColor, 0.08);
-        neural.points.material.size = isStellar ? 0.023 + intensity * 0.01 : ((isRing || isCircle) ? 0.027 + intensity * 0.012 : 0.038 + intensity * 0.018);
-        neural.lines.material.color.lerp(primaryColor, 0.08);
-        neural.lines.material.opacity = isStellar ? (switching ? 0.06 : 0.08 + intensity * 0.08) : (switching ? 0.1 : 0.16 + intensity * 0.16);
+        neural.points.geometry.attributes.color.needsUpdate = true;
+        updateNeuralConnections(neural, time * motionScale, intensity, 0.15 + morph * 0.85);
+        const neuronTint = isCircle ? new THREE.Color("#9ac7ff") : secondaryColor;
+        neural.points.material.uniforms.tint.value.lerp(neuronTint, 0.08);
+        neural.points.material.uniforms.neuronSize.value = (isCircle ? 0.021 : isStellar ? 0.035 : 0.044) + intensity * 0.009;
+        neural.points.material.uniforms.opacity.value = isCircle ? 0.45 + activation * 0.25 : 0.96;
+        neural.lines.material.color.lerp(isCircle ? new THREE.Color("#508fe8") : primaryColor, 0.08);
+        neural.lines.material.opacity = isCircle ? 0.2 + activation * 0.22 : switching ? 0.12 : 0.26 + intensity * 0.17;
+
+        const flow = threeHud.nucleusFlow;
+        const flowUniforms = flow.material.uniforms;
+        flowUniforms.opacity.value += ((isCircle ? 0.94 : 0) - flowUniforms.opacity.value) * 0.09;
+        flow.visible = flowUniforms.opacity.value > 0.005;
+        const flowDelta = Math.min(0.08, Math.max(0, time - (flow.userData.lastTime ?? time)));
+        flow.userData.lastTime = time;
+        if (flow.visible) {
+          flowUniforms.flowTime.value += flowDelta * motionScale * (1 + activation * 0.65);
+          flowUniforms.activity.value += (intensity - flowUniforms.activity.value) * 0.08;
+          flowUniforms.activation.value = activation;
+          flowUniforms.pointer.value.copy(neural.pointerLocal);
+          flowUniforms.pointerActive.value += ((pointerHit ? 1 : 0) - flowUniforms.pointerActive.value) * 0.1;
+          const flowTint = listening ? new THREE.Color("#80b8ff") : ["RESPOSTA", "CONVERSA"].includes(status) ? new THREE.Color("#c7dfff") : neuronTint;
+          flowUniforms.tint.value.lerp(flowTint, 0.06);
+          flowUniforms.neuronSize.value = mobile ? 0.029 : 0.023;
+          flowUniforms.minimumSize.value = 1.3;
+          flow.geometry.setDrawRange(0, perf.mode === "economy" ? 3300 : 6600);
+        }
 
         threeHud.rings.forEach((ring, index) => {
           const direction = index % 2 ? -1 : 1;
@@ -3582,6 +3948,7 @@
 
         threeHud.camera.position.x = Math.sin(time * 0.16) * 0.08;
         threeHud.camera.position.y = 0.22 + Math.cos(time * 0.19) * 0.04;
+        threeHud.camera.position.z = (threeHud.camera.userData.restDistance || 6.2) + (isCircle ? activation * 0.8 : 0);
         threeHud.camera.lookAt(threeHud.root.position.x * 0.38, threeHud.root.position.y * 0.3, 0);
         threeHud.renderer.render(threeHud.scene, threeHud.camera);
         return true;
@@ -3937,9 +4304,10 @@
         pendingCommandButtons.add(button);
       }
 
-      function sendCommand(text, sourceButton = null) {
+      function sendCommand(text, sourceButton = null, requestedResponseMode = "text") {
         const value = String(text || "").trim();
         if (!value) return false;
+        const selectedMode = requestedResponseMode === "voice" ? "voice" : "text";
         pendingChatMessages.push({ text: value, at: Date.now() });
         renderHistory(currentUiState.history);
         markCommandButtonPending(sourceButton);
@@ -3949,7 +4317,12 @@
           return true;
         }
         try {
-          bridge.sendCommand(value, (payload) => setCommandFeedback(parseBridgeFeedback(payload)));
+          const callback = (payload) => setCommandFeedback(parseBridgeFeedback(payload));
+          if (selectedMode === "voice" && typeof bridge.sendCommandWithVoice === "function") {
+            bridge.sendCommandWithVoice(value, true, callback);
+          } else {
+            bridge.sendCommand(value, callback);
+          }
           flushQueuedPanelCommands();
           return true;
         } catch (_error) {
@@ -4882,11 +5255,12 @@
       function restoreBrainView() {
         try {
           const saved = JSON.parse(localStorage.getItem("axelBrainView") || "{}");
-          if (["brain", "circle", "stellar", "orbital"].includes(saved.form)) brainView.form = saved.form;
-          if (saved.form === "constellation") brainView.form = "orbital";
-          if (Number.isFinite(saved.yaw)) brainView.yaw = brainView.targetYaw = saved.yaw;
-          if (Number.isFinite(saved.pitch)) brainView.pitch = brainView.targetPitch = saved.pitch;
-          if (typeof saved.autoRotate === "boolean") brainView.autoRotate = saved.autoRotate;
+          brainView.form = "circle";
+          if (saved.form === "circle") {
+            if (Number.isFinite(saved.yaw)) brainView.yaw = brainView.targetYaw = saved.yaw;
+            if (Number.isFinite(saved.pitch)) brainView.pitch = brainView.targetPitch = saved.pitch;
+            if (typeof saved.autoRotate === "boolean") brainView.autoRotate = saved.autoRotate;
+          }
         } catch (_error) {}
         syncBrainVisualControls();
       }
@@ -4935,10 +5309,21 @@
         canvas.setPointerCapture?.(event.pointerId);
       });
       canvas.addEventListener("pointermove", (event) => {
+        const bounds = canvas.getBoundingClientRect();
+        brainView.targetPointerX = Math.max(-1, Math.min(1, ((event.clientX - bounds.left) / bounds.width) * 2 - 1));
+        brainView.targetPointerY = Math.max(-1, Math.min(1, ((event.clientY - bounds.top) / bounds.height) * 2 - 1));
+        neuralPointer.active = true;
+        neuralPointer.x = brainView.targetPointerX;
+        neuralPointer.y = brainView.targetPointerY;
         if (!brainDrag) return;
         brainView.targetYaw = brainDrag.yaw + (event.clientX - brainDrag.x) * 0.012;
         brainView.targetPitch = Math.max(-0.72, Math.min(0.54, brainDrag.pitch + (event.clientY - brainDrag.y) * 0.009));
         brainView.autoRotate = false;
+      });
+      canvas.addEventListener("pointerleave", () => {
+        neuralPointer.active = false;
+        brainView.targetPointerX = 0;
+        brainView.targetPointerY = 0;
       });
       const finishBrainDrag = () => {
         if (!brainDrag) return;
@@ -4949,9 +5334,15 @@
       };
       canvas.addEventListener("pointerup", finishBrainDrag);
       canvas.addEventListener("pointercancel", finishBrainDrag);
+      canvas.addEventListener("pointercancel", () => { neuralPointer.active = false; });
 
       renderCommands();
       setupPanelDragging();
+
+      document.getElementById("openInternalBrowser").addEventListener("click", () => {
+        if (bridge) bridge.openBrowser();
+        else setCommandFeedback({ status: "error", message: "Abra a HUD do Axel para usar o navegador interno." });
+      });
 
       document.querySelectorAll("[data-panel]").forEach((button) => {
         button.addEventListener("click", () => {
@@ -4999,7 +5390,7 @@
       document.getElementById("sendCommand").addEventListener("click", () => {
         const input = document.getElementById("commandInput");
         const command = attachedStudyFiles.length ? buildAttachedFileCommand(input.value) : input.value;
-        if (sendCommand(command, document.getElementById("sendCommand"))) {
+        if (sendCommand(command, document.getElementById("sendCommand"), responseMode)) {
           input.value = "";
           attachedStudyFiles = [];
           updateAttachButton();
@@ -5018,11 +5409,41 @@
         event.preventDefault();
         document.getElementById("sendCommand").click();
       });
+      document.querySelectorAll("[data-response-mode]").forEach((button) => {
+        button.addEventListener("click", () => {
+          responseMode = button.dataset.responseMode === "voice" ? "voice" : "text";
+          try { localStorage.setItem("axelResponseMode", responseMode); } catch (_error) {}
+          document.querySelectorAll("[data-response-mode]").forEach((candidate) => {
+            const active = candidate.dataset.responseMode === responseMode;
+            candidate.classList.toggle("active", active);
+            candidate.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+        });
+      });
+      try {
+        const savedResponseMode = localStorage.getItem("axelResponseMode");
+        if (savedResponseMode === "voice") document.querySelector('[data-response-mode="voice"]')?.click();
+        else document.querySelector('[data-response-mode="text"]')?.click();
+      } catch (_error) {}
       document.getElementById("sendActionCommand").addEventListener("click", sendActionFromBuilder);
       document.getElementById("actionNameInput").addEventListener("keydown", (event) => {
         if (event.key === "Enter") sendActionFromBuilder();
       });
 
+      const hudIcons = { settingsButton: "settings-2", visualTrigger: "orbit", showChatButton: "message-circle", hideChatButton: "minus", sendCommand: "arrow-up" };
+      Object.entries(hudIcons).forEach(([id, icon]) => {
+        const button = document.getElementById(id);
+        button.innerHTML = `<i data-lucide="${icon}"></i>`;
+        if (!button.title) button.title = id === "settingsButton" ? "Configurações" : "Enviar mensagem";
+        button.setAttribute("aria-label", button.title);
+      });
+      const dockIcons = { midia: "music-2", tempo: "cloud-sun", carteira: "chart-no-axes-combined", habitos: "target", saude: "heart-pulse", setup: "sliders-horizontal", skills: "workflow" };
+      document.querySelectorAll(".dock [data-panel]").forEach((button) => {
+        button.innerHTML = `<i data-lucide="${dockIcons[button.dataset.panel]}"></i><span>${button.title}</span>`;
+      });
+      const rotationIcons = { left: "rotate-ccw", right: "rotate-cw", up: "arrow-up", reset: "scan" };
+      document.querySelectorAll("[data-brain-rotate]").forEach((button) => { button.innerHTML = `<i data-lucide="${rotationIcons[button.dataset.brainRotate]}"></i>`; });
+      window.lucide?.createIcons();
       makeDots();
       restoreBrainView();
       try {

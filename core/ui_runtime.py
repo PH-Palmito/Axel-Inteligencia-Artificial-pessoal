@@ -35,6 +35,7 @@ class UIRuntimeService:
         self.python_executable = python_executable or sys.executable
         self._bridge: UIBridge | None = None
         self.silent_command_active = False
+        self.response_voice_active = False
         self.active_command_id = ""
         self.active_command_text = ""
 
@@ -79,14 +80,17 @@ class UIRuntimeService:
         queued_item = self.dequeue_ui_command_item()
         if not queued_item:
             self.silent_command_active = False
+            self.response_voice_active = False
             return ""
 
         queued = str(queued_item.get("text", "")).strip()
         if not queued:
             self.silent_command_active = False
+            self.response_voice_active = False
             return ""
 
         self.silent_command_active = bool(queued_item.get("silent", False))
+        self.response_voice_active = not self.silent_command_active
         self.active_command_id = str(queued_item.get("id") or "").strip()
         self.active_command_text = queued
         self.append_ui_history("user", queued, max_items=self.history_max_items)

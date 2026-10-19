@@ -18,6 +18,7 @@ class AssistantState:
     last_voice_text: str = ""
     repeat_listen_until: float = 0.0
     silent_ui_command_active: bool = False
+    ui_response_voice_active: bool = False
     creating_macro: bool = False
     macro_name: str | None = None
     macro_steps: list[dict] = field(default_factory=list)

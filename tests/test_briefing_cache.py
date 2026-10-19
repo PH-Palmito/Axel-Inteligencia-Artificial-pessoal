@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from datetime import datetime
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -147,6 +148,13 @@ class BriefingCacheTests(unittest.TestCase):
                 patch.object(briefing_tools, "_climate_brief", return_value="Clima ok."),
                 patch.object(briefing_tools, "_short_agenda_brief", return_value="Agenda livre."),
                 patch.object(briefing_tools, "_investment_brief", return_value="Carteira monitorada."),
+                patch.object(briefing_tools, "_is_b3_market_day", return_value=True),
+                patch.object(briefing_tools, "_today", return_value=date(2026, 6, 3)),
+                patch.object(
+                    briefing_tools,
+                    "load_investment_snapshot",
+                    return_value={"updated_at": datetime(2026, 6, 3, 12).timestamp()},
+                ),
                 patch.object(briefing_tools, "_dividend_agenda_brief", return_value="Dividendos."),
                 patch.object(briefing_tools, "_portfolio_radar_brief", return_value="Radar ok."),
                 patch.object(briefing_tools, "focus_brief_summary", return_value="Foco ok."),
@@ -174,6 +182,13 @@ class BriefingCacheTests(unittest.TestCase):
                 patch.object(briefing_tools, "_climate_brief", return_value="Clima ok."),
                 patch.object(briefing_tools, "_short_agenda_brief", return_value="Agenda livre."),
                 patch.object(briefing_tools, "_investment_brief", return_value="Carteira monitorada."),
+                patch.object(briefing_tools, "_is_b3_market_day", return_value=True),
+                patch.object(briefing_tools, "_today", return_value=date(2026, 6, 3)),
+                patch.object(
+                    briefing_tools,
+                    "load_investment_snapshot",
+                    return_value={"updated_at": datetime(2026, 6, 3, 12).timestamp()},
+                ),
                 patch.object(briefing_tools, "_dividend_agenda_brief", return_value="Dividendos."),
                 patch.object(briefing_tools, "_portfolio_radar_brief", return_value="Radar ok."),
                 patch.object(briefing_tools, "focus_brief_summary", return_value="Foco ok."),
@@ -200,7 +215,10 @@ class BriefingCacheTests(unittest.TestCase):
         )
 
     def test_investment_brief_reports_daily_change_on_market_day(self):
-        snapshot = {"metric_map": {"patrimonio": "R$ 10.500,00", "rentabilidade": "12,00%"}}
+        snapshot = {
+            "updated_at": datetime(2026, 6, 3, 11).timestamp(),
+            "metric_map": {"patrimonio": "R$ 10.500,00", "rentabilidade": "12,00%"},
+        }
         history = [{"date": "2026-06-02", "patrimonio_value": 10000.0, "rentabilidade_percent": 11.0}]
 
         with (
@@ -214,7 +232,7 @@ class BriefingCacheTests(unittest.TestCase):
         self.assertEqual(result, "Mercado segue em alta para sua carteira, 5,0%.")
 
     def test_investment_brief_reports_close_after_market(self):
-        snapshot = {"metric_map": {"patrimonio": "R$ 9.800,00"}}
+        snapshot = {"updated_at": datetime(2026, 6, 3, 16).timestamp(), "metric_map": {"patrimonio": "R$ 9.800,00"}}
         history = [{"date": "2026-06-02", "patrimonio_value": 10000.0}]
 
         with (
@@ -228,7 +246,7 @@ class BriefingCacheTests(unittest.TestCase):
         self.assertEqual(result, "Mercado fechou em baixa para sua carteira, 2,0%.")
 
     def test_investment_brief_reports_week_change_on_friday(self):
-        snapshot = {"metric_map": {"patrimonio": "R$ 10.700,00"}}
+        snapshot = {"updated_at": datetime(2026, 6, 5, 16).timestamp(), "metric_map": {"patrimonio": "R$ 10.700,00"}}
         history = [
             {"date": "2026-06-01", "patrimonio_value": 10000.0},
             {"date": "2026-06-04", "patrimonio_value": 10300.0},
@@ -246,6 +264,7 @@ class BriefingCacheTests(unittest.TestCase):
 
     def test_investment_brief_uses_visible_variation_when_history_is_missing(self):
         snapshot = {
+            "updated_at": datetime(2026, 6, 10, 16).timestamp(),
             "metric_map": {
                 "patrimonio": "R$ 7.983,36",
                 "valor investido": "R$ 8.981,00",
@@ -267,7 +286,118 @@ class BriefingCacheTests(unittest.TestCase):
             "Carteira está abaixo do valor investido em 11,1%; ainda falta histórico diário para comparar com ontem.",
         )
 
-    def test_closed_market_brief_skips_dividends_radar_and_empty_finance_note(self):
+    def test_investment_brief_never_reports_current_market_with_stale_snapshot(self):
+        snapshot = {
+            "updated_at": datetime(2026, 6, 2, 16).timestamp(),
+            "metric_map": {"patrimonio": "R$ 10.000,00"},
+        }
+
+        with (
+            patch.object(briefing_tools, "_today", return_value=date(2026, 6, 3)),
+            patch.object(briefing_tools, "load_investment_snapshot", return_value=snapshot),
+        ):
+            result = briefing_tools._investment_brief()
+
+        self.assertEqual(
+            result,
+            "Carteira com dados de 02/06/2026; é preciso atualizar antes de informar a variação de hoje.",
+        )
+
+    def test_previous_snapshot_reports_saved_values_without_current_market_claim(self):
+        snapshot = {
+            "updated_at": datetime(2026, 10, 16, 22).timestamp(),
+            "monthly_received_dividends": {"2026-10": 24.76},
+            "metric_map": {
+                "patrimonio": "R$ 10.976,74", "valor investido": "R$ 11.205,52",
+                "rentabilidade": "-2,04%", "proventos": "R$ 930,17",
+            },
+        }
+        with (
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)),
+            patch.object(briefing_tools, "load_investment_snapshot", return_value=snapshot),
+            patch.object(briefing_tools, "_load_investment_history") as history,
+        ):
+            result = briefing_tools._investment_brief()
+        for value in ("16/10/2026 às 22h00", "-2,0%", "R$ 24,76"):
+            self.assertIn(value, result)
+        self.assertNotIn("R$ 10.976,74", result)
+        self.assertNotIn("R$ 11.205,52", result)
+        self.assertNotIn("R$ 930,17", result)
+        self.assertNotIn("Mercado segue", result)
+        self.assertNotIn("é preciso atualizar", result)
+        history.assert_not_called()
+
+    def test_saved_values_omit_invalid_metrics_and_retain_zero(self):
+        with patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)):
+            result = briefing_tools._saved_investment_values_brief({
+                "monthly_received_dividends": {"2026-10": 0},
+                "metric_map": {"patrimonio": "R$ 100,00", "rentabilidade": "Análise", "proventos": "R$ 999,00"}
+            })
+        self.assertIn("sem data confirmada", result)
+        self.assertNotIn("R$ 100,00", result)
+        self.assertIn("proventos recebidos neste mês de R$ 0,00", result)
+        self.assertNotIn("rentabilidade", result)
+
+    def test_weekend_brief_reports_saved_values_without_crypto(self):
+        snapshot = {"updated_at": datetime(2026, 10, 17, 11).timestamp(),
+                    "metric_map": {"patrimonio": "R$ 100,00", "valor investido": "R$ 80,00"}}
+        with (
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)),
+            patch.object(briefing_tools, "load_investment_snapshot", return_value=snapshot),
+        ):
+            result = briefing_tools._investment_brief()
+        self.assertIn("variação de 25,0%", result)
+        self.assertNotIn("R$", result)
+        self.assertIn("17/10/2026 às 11h00", result)
+
+    def test_saved_brief_prioritizes_variation_and_omits_portfolio_amounts(self):
+        result = briefing_tools._saved_investment_values_brief({
+            "updated_at": datetime(2026, 10, 17, 11).timestamp(),
+            "metric_map": {"patrimonio": "R$ 100,00", "valor investido": "R$ 80,00",
+                           "variacao": "-4,5%", "rentabilidade": "12,0%"},
+        })
+        self.assertIn("variação de -4,5%", result)
+        self.assertNotIn("12,0%", result)
+        self.assertNotIn("R$", result)
+
+    def test_yesterday_snapshot_inside_refresh_interval_is_not_called_overdue(self):
+        snapshot = {"updated_at": datetime(2026, 10, 16, 22).timestamp()}
+        with (
+            patch.object(briefing_tools, "INVESTMENT_BACKGROUND_REFRESH_ENABLED", True),
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)),
+            patch.object(briefing_tools, "time", return_value=datetime(2026, 10, 17, 11, 21).timestamp()),
+            patch.object(briefing_tools, "load_investment_snapshot", return_value=snapshot),
+            patch.object(briefing_tools, "_load_investment_history") as history,
+        ):
+            result = briefing_tools._investment_brief()
+        self.assertIn("16/10/2026 às 22h00", result)
+        self.assertIn("intervalo de 15 horas", result)
+        self.assertNotIn("é preciso atualizar", result)
+        history.assert_not_called()
+
+    def test_yesterday_snapshot_at_refresh_deadline_still_needs_update(self):
+        with (
+            patch.object(briefing_tools, "INVESTMENT_BACKGROUND_REFRESH_ENABLED", True),
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)),
+            patch.object(briefing_tools, "time", return_value=datetime(2026, 10, 17, 13).timestamp()),
+        ):
+            result = briefing_tools._investment_freshness_notice(
+                {"updated_at": datetime(2026, 10, 16, 22).timestamp()}
+            )
+        self.assertIn("é preciso atualizar", result)
+
+    def test_yesterday_snapshot_with_automatic_refresh_disabled_keeps_notice(self):
+        with (
+            patch.object(briefing_tools, "INVESTMENT_BACKGROUND_REFRESH_ENABLED", False),
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 17)),
+            patch.object(briefing_tools, "time", return_value=datetime(2026, 10, 17, 11).timestamp()),
+        ):
+            result = briefing_tools._investment_freshness_notice(
+                {"updated_at": datetime(2026, 10, 16, 22).timestamp()}
+            )
+        self.assertIn("é preciso atualizar", result)
+
+    def test_closed_market_brief_keeps_dividend_agenda_but_skips_radar(self):
         with (
             patch.object(briefing_tools, "_today", return_value=date(2026, 6, 4)),
             patch.object(briefing_tools, "_time_greeting", return_value="Bom dia."),
@@ -284,11 +414,14 @@ class BriefingCacheTests(unittest.TestCase):
         self.assertNotIn("Carteira em pausa", result)
         self.assertNotIn("bolsa", result.lower())
         self.assertNotIn("fii", result.lower())
-        self.assertNotIn("Dividendos.", result)
+        self.assertIn("Dividendos.", result)
         self.assertNotIn("Radar.", result)
 
     def test_closed_market_brief_keeps_crypto_when_comparable(self):
-        snapshot = {"asset_positions": {"BTC": {"category": "Criptomoedas", "balance": "R$ 1.050,00"}}}
+        snapshot = {
+            "updated_at": datetime(2026, 6, 4, 12).timestamp(),
+            "asset_positions": {"BTC": {"category": "Criptomoedas", "balance": "R$ 1.050,00"}},
+        }
         history = [{"date": "2026-06-03", "crypto_balance_value": 1000.0}]
 
         with (
@@ -314,7 +447,7 @@ class BriefingCacheTests(unittest.TestCase):
             result = briefing_tools._dividend_agenda_brief()
 
         self.assertIn("PETR4", result)
-        self.assertEqual(calls[0]["limit"], 2)
+        self.assertEqual(calls[0]["limit"], briefing_tools.DIVIDEND_AGENDA_SCAN_LIMIT)
         self.assertEqual(calls[0]["max_days_until_payment"], 7)
         self.assertEqual(calls[0]["today"], date(2026, 6, 17))
 
@@ -326,10 +459,55 @@ class BriefingCacheTests(unittest.TestCase):
                 first = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 16))
                 repeated = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 17))
                 eve = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 20))
+                same_eve = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 20))
+                payment = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 21))
+                same_payment = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 9, 21))
 
         self.assertIn("PETR4", first)
         self.assertEqual(repeated, "")
         self.assertIn("PETR4", eve)
+        self.assertEqual(same_eve, "")
+        self.assertIn("PETR4", payment)
+        self.assertEqual(same_payment, "")
+
+    def test_cached_briefing_does_not_repeat_announced_dividend(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch.object(briefing_tools, "BRIEFING_SIGNAL_STATE_PATH", Path(temp_dir) / "signals.json"),
+                patch.object(briefing_tools, "BRIEFING_CACHE_PATH", Path(temp_dir) / "cache.json"),
+                patch.object(briefing_tools, "_today", return_value=date(2026, 10, 19)),
+                patch.object(briefing_tools, "_build_daily_briefing", side_effect=lambda: "Resumo. " + briefing_tools._new_dividend_agenda_brief("Dividendos próximos: VGIA11 paga em 20/10.")),
+            ):
+                first = briefing_tools.daily_briefing()
+                second = briefing_tools.daily_briefing()
+        self.assertIn("VGIA11", first)
+        self.assertEqual(second, "Resumo.")
+
+    def test_monthly_dividends_do_not_use_total_or_previous_month(self):
+        with patch.object(briefing_tools, "_today", return_value=date(2026, 11, 1)):
+            result = briefing_tools._monthly_dividend_brief({
+                "monthly_received_dividends": {"2026-10": 100},
+                "metric_map": {"proventos": "R$ 999,00"},
+            })
+        self.assertEqual(result, "")
+
+    def test_future_month_zero_from_old_capture_is_not_reported_as_received(self):
+        with patch.object(briefing_tools, "_today", return_value=date(2026, 11, 1)):
+            result = briefing_tools._monthly_dividend_brief({
+                "updated_at": datetime(2026, 10, 17, 12).timestamp(),
+                "monthly_received_dividends": {"2026-10": 24.76, "2026-11": 0},
+            })
+        self.assertEqual(result, "")
+
+    def test_previously_announced_entries_do_not_hide_other_payments(self):
+        notice = "Dividendos próximos: VGIA11 paga em 20/10; XPML11 paga em 23/10; SNEL11 paga em 23/10."
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(briefing_tools, "BRIEFING_SIGNAL_STATE_PATH", Path(temp_dir) / "signals.json"):
+                first = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 10, 17))
+                second = briefing_tools._new_dividend_agenda_brief(notice, today=date(2026, 10, 17))
+        self.assertIn("VGIA11", first)
+        self.assertIn("XPML11", first)
+        self.assertEqual(second, "Dividendos próximos: SNEL11 paga em 23/10.")
 
     def test_radar_does_not_repeat_dividend_already_shown_in_briefing(self):
         radar = (

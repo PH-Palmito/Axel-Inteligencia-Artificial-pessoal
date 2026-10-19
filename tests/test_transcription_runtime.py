@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 
@@ -58,6 +59,52 @@ class TranscriptionRuntimeTests(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertEqual(result.error, "Nao captei com precisao.")
+
+    def test_rescue_reuses_audio_file_and_model_and_cleans_up(self):
+        calls = []
+        handle = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
+        handle.close()
+        preprocess = Mock(side_effect=lambda audio: audio)
+        save = Mock(return_value=handle.name)
+        get_model = Mock(return_value=_Model(calls))
+
+        def resolve(text, **kwargs):
+            self.assertTrue(os.path.exists(handle.name))
+            rescued, _info = kwargs["transcribe_once"]("rescue prompt", 7, 7, False)
+            return TranscriptionResolution(ok=True, text=rescued)
+
+        try:
+            result = self._transcribe(
+                preprocess_audio=preprocess,
+                save_temp_wav=save,
+                get_model=get_model,
+                resolve_transcription_text=resolve,
+            )
+            self.assertTrue(result.ok)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[0][0], calls[1][0])
+            self.assertEqual(calls[1][1]["initial_prompt"], "rescue prompt")
+            preprocess.assert_called_once()
+            save.assert_called_once()
+            get_model.assert_called_once()
+            self.assertFalse(os.path.exists(handle.name))
+        finally:
+            if os.path.exists(handle.name):
+                os.remove(handle.name)
+
+    def test_model_failure_still_removes_audio_file(self):
+        handle = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
+        handle.close()
+        try:
+            result = self._transcribe(
+                save_temp_wav=lambda audio: handle.name,
+                get_model=Mock(side_effect=RuntimeError("model unavailable")),
+            )
+            self.assertFalse(result.ok)
+            self.assertFalse(os.path.exists(handle.name))
+        finally:
+            if os.path.exists(handle.name):
+                os.remove(handle.name)
 
     def _transcribe(self, **overrides):
         calls = overrides.pop("calls", [])

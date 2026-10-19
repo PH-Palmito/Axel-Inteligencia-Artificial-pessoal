@@ -38,29 +38,28 @@ def transcribe_audio(
     if not audio_has_signal(audio):
         return TranscriptionResolution(ok=False, text="", error="Nao detectei fala no microfone.")
 
+    active_temp_path = None
+
     def transcribe_once(active_prompt: str | None, active_beam: int, active_best_of: int, active_vad: bool):
-        processed_audio = preprocess_audio(audio) if preprocess else audio
-        active_temp_path = save_temp_wav(processed_audio)
-        try:
-            model = get_model(model_size)
-            segments, info = model.transcribe(
-                active_temp_path,
-                language="pt",
-                task="transcribe",
-                vad_filter=active_vad,
-                beam_size=active_beam,
-                best_of=active_best_of,
-                temperature=0.0,
-                initial_prompt=active_prompt or None,
-                condition_on_previous_text=False,
-            )
-            text = " ".join(segment.text.strip() for segment in segments).strip()
-            return text, info
-        finally:
-            if active_temp_path and os.path.exists(active_temp_path):
-                os.remove(active_temp_path)
+        segments, info = model.transcribe(
+            active_temp_path,
+            language="pt",
+            task="transcribe",
+            vad_filter=active_vad,
+            beam_size=active_beam,
+            best_of=active_best_of,
+            temperature=0.0,
+            initial_prompt=active_prompt or None,
+            condition_on_previous_text=False,
+        )
+        text = " ".join(segment.text.strip() for segment in segments).strip()
+        return text, info
 
     try:
+        # Rescue passes change decoding options, but use the same audio and model.
+        processed_audio = preprocess_audio(audio) if preprocess else audio
+        active_temp_path = save_temp_wav(processed_audio)
+        model = get_model(model_size)
         text, info = transcribe_once(prompt, beam_size, best_of, vad_filter)
 
         resolution = resolve_transcription_text(
@@ -88,3 +87,9 @@ def transcribe_audio(
         return TranscriptionResolution(ok=True, text=resolution.text)
     except Exception as exc:
         return TranscriptionResolution(ok=False, text="", error=f"Falha ao transcrever audio: {exc}")
+    finally:
+        try:
+            if active_temp_path and os.path.exists(active_temp_path):
+                os.remove(active_temp_path)
+        except OSError:
+            pass

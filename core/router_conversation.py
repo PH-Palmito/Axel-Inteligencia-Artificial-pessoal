@@ -3,9 +3,17 @@ from __future__ import annotations
 import re
 
 from core.router_utils import normalize_text
+from core.router_apps import (
+    CLOSE_PREFIXES,
+    FOCUS_PREFIXES,
+    MAXIMIZE_PREFIXES,
+    MINIMIZE_PREFIXES,
+    OPEN_PREFIXES,
+    RESTORE_PREFIXES,
+)
 from core.unknown_intent import action_from_unknown_intent
 from llm.action_selector import select_read_action
-from llm.chat import chat_response
+from llm.chat import chat_failure_message, chat_response
 from memory.adaptive_preferences import apply_adaptive_response_tone
 from memory.current_topic import load_current_topic, update_current_topic_from_conversation
 
@@ -283,6 +291,9 @@ def _question_topic(user_input: str) -> str:
 
 
 def _question_fallback_response(user_input: str) -> str:
+    failure = chat_failure_message(user_input)
+    if failure:
+        return failure
     topic = _question_topic(user_input)
     subject = topic if topic and len(topic) <= 120 else "essa pergunta"
     return (
@@ -734,6 +745,9 @@ def detect_general_question_early(user_input: str):
     text = normalize_text(user_input)
     if not text or len(text) <= 4:
         return None
+    # A question mark does not turn an imperative into a factual question.
+    if text.startswith(OPEN_PREFIXES + CLOSE_PREFIXES + FOCUS_PREFIXES + MINIMIZE_PREFIXES + MAXIMIZE_PREFIXES + RESTORE_PREFIXES):
+        return None
     is_general_question = (
         text.startswith(FACTUAL_QUESTION_PREFIXES)
         or text.startswith(GENERAL_EXPLANATION_PREFIXES)
@@ -967,7 +981,7 @@ def detect_llm_action_command(user_input: str):
     if useful_conversation_response(user_input):
         return None
 
-    selected = select_read_action(user_input)
+    selected = select_read_action(user_input, include_media=True)
     if not selected:
         return None
     return {
@@ -983,11 +997,6 @@ def detect_ollama_chat(user_input: str):
     text = normalize_text(user_input)
     if not text or len(text) <= 4:
         return None
-
-    if text.startswith(FACTUAL_QUESTION_PREFIXES):
-        response = chat_response(user_input)
-        if response:
-            return {"intent": "respond", "target": None, "response": response}
 
     response = chat_response(user_input)
     if response:

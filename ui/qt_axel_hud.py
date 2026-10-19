@@ -8,7 +8,7 @@ import traceback
 import urllib.request
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Slot
+from PySide6.QtCore import QObject, QTimer, QUrl, Slot, Qt
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -57,10 +57,9 @@ class AxelBridge(QObject):
         super().__init__()
         self.window = window
 
-    @Slot(str, result=str)
-    def sendCommand(self, text: str):
+    def _send_command(self, text: str, *, speak_response: bool = False):
         try:
-            item = enqueue_ui_command(text, source="qt_hud")
+            item = enqueue_ui_command(text, source="qt_hud", silent=not speak_response)
             feedback = {
                 "id": str(item.get("id") or ""),
                 "command": str(item.get("text") or ""),
@@ -74,6 +73,18 @@ class AxelBridge(QObject):
         except Exception as exc:
             self.window.log_exception("sendCommand")
             return json.dumps({"status": "error", "message": str(exc)}, ensure_ascii=False)
+
+    @Slot(str, result=str)
+    def sendCommand(self, text: str):
+        return self._send_command(text, speak_response=False)
+
+    @Slot(str, bool, result=str)
+    def sendCommandWithVoice(self, text: str, speak_response: bool):
+        return self._send_command(text, speak_response=bool(speak_response))
+
+    @Slot()
+    def openBrowser(self):
+        self.window.open_internal_browser()
 
     @Slot()
     def requestRefresh(self):
@@ -170,6 +181,7 @@ class AxelWebHud(QMainWindow):
         self.view.loadFinished.connect(self._on_load_finished)
         self.view.setUrl(QUrl.fromLocalFile(str(HTML_PATH)))
 
+
         self.training_view = QWebEngineView(self)
         training_settings = self.training_view.settings()
         training_settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
@@ -182,9 +194,20 @@ class AxelWebHud(QMainWindow):
         self.training_view.hide()
         self.training_view.raise_()
 
+        self.internal_browser = None
+
         self.timer = QTimer(self)
         self.timer.setInterval(performance_settings_from_state(load_ui_state()).qt_poll_ms)
         self.timer.timeout.connect(self.push_state)
+
+    def open_internal_browser(self):
+        if self.internal_browser is None:
+            from ui.internal_browser import InternalBrowser
+
+            self.internal_browser = InternalBrowser(self)
+            self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.internal_browser)
+            self.resizeDocks([self.internal_browser], [760], Qt.Orientation.Horizontal)
+        self.internal_browser.open()
 
     def clear_cache(self):
         for entry in self._cache.values():

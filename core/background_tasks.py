@@ -187,6 +187,18 @@ class BackgroundTaskRunner:
         ]
         return persisted[-1] if persisted else {}
 
+    def latest_task(self, name: str) -> dict[str, Any]:
+        matches = [task for task in self.snapshot() if task.get("name") == name]
+        if matches:
+            return matches[-1]
+        if self.history_path is None:
+            return {}
+        matches = [
+            task for task in _read_recent_jsonl(self.history_path, self.max_persisted_history)
+            if task.get("name") == name
+        ]
+        return matches[-1] if matches else {}
+
     def consume_notifications(self) -> list[dict[str, Any]]:
         with self._lock:
             notifications = list(self._notifications)

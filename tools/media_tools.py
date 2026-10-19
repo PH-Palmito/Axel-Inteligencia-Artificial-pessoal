@@ -64,11 +64,13 @@ def _run_powershell(script: str, timeout_seconds: int = 8) -> subprocess.Complet
 
 
 def _targeted_media_session(target: str, action: str) -> bool:
+    current_session = target == "current"
     hints = MEDIA_TARGET_HINTS.get((target or "").lower().strip())
-    if not hints:
+    if not hints and not current_session:
         return False
 
-    ps_hints = ", ".join(f"'{hint}'" for hint in hints)
+    ps_hints = ", ".join(f"'{hint}'" for hint in (hints or [""]))
+    sessions_expression = "@($manager.GetCurrentSession())" if current_session else "$manager.GetSessions()"
     script = f"""
 $ErrorActionPreference = "Stop"
 try {{
@@ -77,15 +79,18 @@ try {{
     $targetHints = @({ps_hints})
     $action = "{action}"
 
-    foreach ($session in $manager.GetSessions()) {{
+    foreach ($session in {sessions_expression}) {{
+        if ($null -eq $session) {{ continue }}
         $source = ([string]$session.SourceAppUserModelId).ToLower()
 
         foreach ($hint in $targetHints) {{
             if ($source.Contains($hint)) {{
                 if ($action -eq "play") {{
-                    [void]$session.TryPlayAsync().GetAwaiter().GetResult()
+                    $accepted = $session.TryPlayAsync().GetAwaiter().GetResult()
+                    if (-not $accepted) {{ continue }}
                 }} elseif ($action -eq "pause") {{
-                    [void]$session.TryPauseAsync().GetAwaiter().GetResult()
+                    $accepted = $session.TryPauseAsync().GetAwaiter().GetResult()
+                    if (-not $accepted) {{ continue }}
                 }} elseif ($action -eq "next") {{
                     [void]$session.TrySkipNextAsync().GetAwaiter().GetResult()
                 }} elseif ($action -eq "previous") {{
@@ -138,6 +143,18 @@ def _shortcut(*vk_codes: int):
     for code in reversed(vk_codes):
         user32.keybd_event(code, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
         time.sleep(0.02)
+
+
+def media_play():
+    if _targeted_media_session("current", "play"):
+        return "Reproducao solicitada na sessao de midia atual."
+    return "Nao consegui iniciar a reproducao. Abra uma musica no player e tente novamente."
+
+
+def media_pause():
+    if _targeted_media_session("current", "pause"):
+        return "Pausa solicitada na sessao de midia atual."
+    return "Nao consegui pausar a sessao de midia atual."
 
 
 def media_play_pause():

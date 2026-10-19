@@ -5,6 +5,8 @@ from tools.bluetooth_tools import bluetooth_off, bluetooth_on, bluetooth_setting
 from tools.media_tools import (
     media_next,
     media_next_target,
+    media_pause,
+    media_play,
     media_pause_target,
     media_play_pause,
     media_play_pause_target,
@@ -61,6 +63,8 @@ def register_legacy_control_actions() -> None:
     _register("system_shutdown_cancel", "Cancela desligamento do PC agendado.", lambda _args: cancel_system_shutdown(), category="system", read_only=False)
     _register("open_url", "Abre URL no navegador padrao.", lambda args: open_url(args.get("target", "")), target_param, category="browser")
     _register("media_play_pause", "Alterna play/pause da midia.", lambda _args: media_play_pause(), category="media")
+    _register("media_play", "Inicia ou retoma a reproducao da sessao de midia atual, sem alternar para pausa. Use quando nao ha aplicativo alvo explicito.", lambda _args: media_play(), category="media")
+    _register("media_pause", "Pausa a sessao de midia atual, sem alternar para reproducao.", lambda _args: media_pause(), category="media")
     _register("media_next", "Avanca para a proxima midia.", lambda _args: media_next(), category="media")
     _register("media_previous", "Volta para a midia anterior.", lambda _args: media_previous(), category="media")
     _register("media_play_pause_target", "Alterna play/pause em alvo de midia.", lambda args: media_play_pause_target(args.get("target", "")), target_param, category="media")

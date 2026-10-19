@@ -152,6 +152,15 @@ class MainTurnFlowTests(unittest.TestCase):
         finally:
             main.assistant_state.last_voice_text = previous
 
+    def test_normalize_user_command_uses_learned_mapping_from_panel(self):
+        with (
+            patch.object(main, "apply_voice_correction", return_value="continuar musica"),
+            patch.object(main, "refresh_ui_runtime_state"),
+        ):
+            original, normalized = main.normalize_user_command("play na musica", voice_mode=False)
+
+        self.assertEqual((original, normalized), ("play na musica", "continuar musica"))
+
     def test_music_action_opens_media_panel(self):
         calls = []
 

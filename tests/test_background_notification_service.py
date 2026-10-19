@@ -5,6 +5,32 @@ from services.background_notification_service import format_background_notificat
 
 
 class BackgroundNotificationServiceTests(unittest.TestCase):
+    def setUp(self):
+        history_patch = patch("memory.ui_state.append_ui_history")
+        self.history = history_patch.start()
+        self.addCleanup(history_patch.stop)
+
+    def test_briefing_is_delivered_in_full_with_voice_disabled(self):
+        message = "Panorama completo. " * 50
+        with (
+            patch("memory.ui_state.append_ui_notification"),
+            patch("memory.ui_state.load_ui_state", return_value={"voice_notifications_enabled": False}),
+            patch("memory.ui_state.append_voice_notification") as voice,
+        ):
+            self.assertTrue(publish_background_notification(
+                {"name": "daily_briefing", "status": "succeeded", "message": message}
+            ))
+        self.history.assert_called_once_with("assistant", message.strip(), max_items=40)
+        voice.assert_not_called()
+
+    def test_briefing_failure_is_delivered_to_conversation(self):
+        with (
+            patch("memory.ui_state.append_ui_notification"),
+            patch("memory.ui_state.load_ui_state", return_value={}),
+        ):
+            publish_background_notification({"name": "daily_briefing", "status": "failed", "error": "timeout"})
+        self.assertIn("timeout", self.history.call_args.args[1])
+
     def test_formats_success_notification_for_ui(self):
         payload = format_background_notification(
             {"name": "daily_briefing", "status": "succeeded", "message": "Resumo pronto"}

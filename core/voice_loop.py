@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -288,10 +289,14 @@ def run_voice_input_cycle(
     conversation_listener: Callable[..., str] | None = None,
     unreliable_conversation_filter: Callable[[str], bool] | None = None,
     transcription_artifact_filter: Callable[[str], bool] | None = None,
+    ui_only: bool = False,
 ) -> VoiceInputCycleResult:
     queued_user_input = poll_ui_text_command()
     if queued_user_input:
         terminal_print_user_command("painel", queued_user_input)
+    elif ui_only:
+        time.sleep(0.08)
+        return VoiceInputCycleResult(user_input="", queued_user_input="", voice_paused=False, should_break=False)
 
     voice_read = read_next_user_input(
         state=state,

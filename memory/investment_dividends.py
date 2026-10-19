@@ -179,17 +179,23 @@ def upcoming_dividend_brief(
     max_days_until_payment: int | None = None,
     today: date | None = None,
 ) -> str:
-    events = portfolio_dividend_schedule(
-        snapshot,
-        rank_portfolio_positions=rank_portfolio_positions,
-        ensure_asset_fundamentals=ensure_asset_fundamentals,
-        limit=max(1, int(limit)),
-    )
+    wallet_events = snapshot.get("wallet_dividend_schedule")
+    if isinstance(wallet_events, list) and wallet_events:
+        events = [item for item in wallet_events if isinstance(item, dict)]
+        events.sort(key=lambda item: str((item.get("event") or {}).get("payment_date") or ""))
+    else:
+        events = portfolio_dividend_schedule(
+            snapshot,
+            rank_portfolio_positions=rank_portfolio_positions,
+            ensure_asset_fundamentals=ensure_asset_fundamentals,
+            limit=max(1, int(limit), len(snapshot.get("asset_positions") or {}) * 2),
+        )
     events = filter_dividend_events_by_payment_window(
         events,
         max_days_until_payment=max_days_until_payment,
         today=today,
     )
+    events = events[:max(1, int(limit))]
     if not events:
         return ""
 
