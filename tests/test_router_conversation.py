@@ -1,21 +1,53 @@
 import unittest
 from unittest.mock import patch
 
+from core.router import route
 from core.router_conversation import (
     detect_builtin_general_answer,
     detect_general_question_early,
-    detect_question_fallback,
-    detect_social_chat_fallback,
     detect_light_conversation,
     detect_llm_action_command,
     detect_ollama_chat,
+    detect_question_fallback,
     detect_short_unclear_text,
+    detect_social_chat_fallback,
     detect_useful_conversation,
 )
-from core.router import route
 
 
 class RouterConversationTests(unittest.TestCase):
+    def test_new_text_requests_generate_once_without_action_selection(self):
+        examples = (
+            "fala uma frase motivacional",
+            "fale sobre os australopitecos",
+            "conte uma curiosidade sobre estrelas de neutrons",
+        )
+        for text in examples:
+            with (
+                self.subTest(text=text),
+                patch("core.router_conversation.chat_response", return_value="Resposta nova gerada para este pedido.") as chat,
+                patch("core.router_conversation.select_read_action", side_effect=AssertionError("Text needs no action selection")),
+            ):
+                result = route(text)
+                self.assertEqual(result["response"], "Resposta nova gerada para este pedido.")
+                chat.assert_called_once_with(text)
+
+    def test_failed_chat_is_not_retried_by_later_detectors(self):
+        with (
+            patch("core.router_conversation.chat_response", return_value=None) as chat,
+            patch("core.router_conversation.select_read_action", return_value=None),
+        ):
+            route("podemos conversar sobre astronomia")
+        chat.assert_called_once_with("podemos conversar sobre astronomia")
+
+    def test_chat_results_are_not_cached_across_user_turns(self):
+        with patch("core.router_conversation.chat_response", side_effect=["Primeira resposta.", "Segunda resposta."]) as chat:
+            first = route("fale sobre os australopitecos")
+            second = route("fale sobre os australopitecos")
+        self.assertEqual(first["response"], "Primeira resposta.")
+        self.assertEqual(second["response"], "Segunda resposta.")
+        self.assertEqual(chat.call_count, 2)
+
     def test_repeat_last(self):
         self.assertEqual(detect_short_unclear_text("repete"), {"intent": "repeat_last", "target": None})
 

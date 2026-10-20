@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
-from core.router_utils import normalize_text
 from core.router_apps import (
     CLOSE_PREFIXES,
     FOCUS_PREFIXES,
@@ -11,11 +12,47 @@ from core.router_apps import (
     OPEN_PREFIXES,
     RESTORE_PREFIXES,
 )
+from core.router_utils import normalize_text
 from core.unknown_intent import action_from_unknown_intent
 from llm.action_selector import select_read_action
 from llm.chat import chat_failure_message, chat_response
 from memory.adaptive_preferences import apply_adaptive_response_tone
 from memory.current_topic import load_current_topic, update_current_topic_from_conversation
+
+_ROUTE_CHAT_RESULTS: ContextVar[dict | None] = ContextVar("route_chat_results", default=None)
+
+
+@contextmanager
+def conversation_route_scope():
+    """Reuse even failed attempts within one route, never across user turns."""
+    token = _ROUTE_CHAT_RESULTS.set({})
+    try:
+        yield
+    finally:
+        _ROUTE_CHAT_RESULTS.reset(token)
+
+
+def _chat_response_once(user_input: str):
+    results = _ROUTE_CHAT_RESULTS.get()
+    if results is None:
+        return chat_response(user_input)
+    if user_input not in results:
+        results[user_input] = chat_response(user_input)
+    return results[user_input]
+
+
+def _is_text_generation_request(text: str) -> bool:
+    if _has_explicit_special_context(text):
+        return False
+    if re.search(r"\b(?:memoria|memorias|agenda|lembretes|treino|volume|musica|audio)\b", text):
+        return False
+    return bool(re.match(
+        r"^(?:(?:pode|poderia|consegue)\s+)?(?:me\s+)?"
+        r"(?:(?:fale|fala|conte|conta|diga|diz|explique|explica|ensine|ensina)\b|"
+        r"(?:de|manda|mande)\s+(?:uma?\s+)?(?:frase|ideia|historia|poema|conselho)\b)",
+        text,
+    ))
+
 
 FACTUAL_QUESTION_PREFIXES = (
     "o que e ",
@@ -764,7 +801,7 @@ def detect_general_question_early(user_input: str):
     practical = practical_question_response(user_input)
     fallback = useful or practical
 
-    response = chat_response(user_input)
+    response = _chat_response_once(user_input)
     if response and not (fallback and _looks_like_weak_open_response(response)):
         return {"intent": "respond", "target": None, "response": response}
 
@@ -953,7 +990,7 @@ def detect_light_conversation(user_input: str):
         return None
 
     if any(word in text for word in {"conversavel", "conversar", "bater papo", "inteligente"}):
-        response = chat_response(user_input)
+        response = _chat_response_once(user_input)
         return {
             "intent": "respond",
             "target": None,
@@ -962,7 +999,7 @@ def detect_light_conversation(user_input: str):
 
     question_prefixes = ("por que ", "porque ", "como ", "qual ", "quando ", "onde ")
     if any(text.startswith(prefix) for prefix in question_prefixes):
-        response = chat_response(user_input)
+        response = _chat_response_once(user_input)
         return {
             "intent": "respond",
             "target": None,
@@ -977,6 +1014,8 @@ def detect_llm_action_command(user_input: str):
     if text.startswith(FACTUAL_QUESTION_PREFIXES) or "?" in str(user_input or ""):
         return None
     if text.startswith(GENERAL_EXPLANATION_PREFIXES):
+        return None
+    if _is_text_generation_request(text):
         return None
     if useful_conversation_response(user_input):
         return None
@@ -998,7 +1037,7 @@ def detect_ollama_chat(user_input: str):
     if not text or len(text) <= 4:
         return None
 
-    response = chat_response(user_input)
+    response = _chat_response_once(user_input)
     if response:
         return {"intent": "respond", "target": None, "response": response}
 
@@ -1035,7 +1074,7 @@ def detect_social_chat_fallback(user_input: str):
     text = normalize_text(user_input).strip(" .!?")
     if not _is_social_chat(text):
         return None
-    response = chat_response(user_input)
+    response = _chat_response_once(user_input)
     return {
         "intent": "respond",
         "target": None,

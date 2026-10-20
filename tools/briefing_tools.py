@@ -10,6 +10,7 @@ from config import INVESTMENT_BACKGROUND_REFRESH_ENABLED
 from core.cache_policy import BRIEFING_CACHE_POLICY, is_cache_fresh
 from memory.adaptive_preferences import apply_adaptive_briefing_layout
 from memory.agenda import agenda_brief_summary
+from memory.assistant_phrases import next_phrase
 from memory.auto_advances import load_auto_advances
 from memory.investment_formatting import format_brl, format_percent, parse_currency_value, parse_percent_value
 from memory.investment_snapshot import (
@@ -711,11 +712,37 @@ def daily_briefing(
                 lambda match: _new_dividend_agenda_brief(match.group(0)),
                 cached,
             )
-            return " ".join(filtered.split())
+            return _vary_briefing_wording(" ".join(filtered.split()))
     briefing = _build_daily_briefing() if include_greeting else _build_daily_briefing(include_greeting=False)
     if cache_enabled:
         _write_briefing_cache(BRIEFING_CACHE_PATH, briefing)
-    return briefing
+    return _vary_briefing_wording(briefing)
+
+
+def _vary_briefing_wording(text: str) -> str:
+    """Vary stock wording at delivery, keeping cached facts and section order."""
+    variants = {
+        "agenda_empty": (
+            "Agenda sem compromissos próximos.",
+            "Não há compromissos na agenda de hoje nem de amanhã.",
+            "Hoje e amanhã estão livres na agenda.",
+        ),
+        "focus_empty": (
+            "Foco do dia: escolha uma prioridade curta e finalize antes de abrir novas frentes.",
+            "Foco do dia: vale escolher uma coisa para concluir primeiro.",
+            "Foco do dia: um passo pequeno pode ser um bom começo.",
+            "Foco do dia: comece pelo que mais ajuda você agora.",
+        ),
+        "radar_empty": (
+            "Radar da carteira: sem alerta novo agora.",
+            "Radar da carteira: nenhum alerta novo por aqui.",
+            "Radar da carteira: não há novos alertas neste resumo.",
+        ),
+    }
+    for key, options in variants.items():
+        if options[0] in text:
+            text = text.replace(options[0], next_phrase(f"briefing_wording:{key}", options))
+    return text
 
 
 def daily_routine() -> str:

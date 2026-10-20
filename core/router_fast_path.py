@@ -8,7 +8,6 @@ from core.router_music import _extract_music_session_vibe, detect_music_command
 from core.router_search_utils import cleanup_marketplace_query, cleanup_site_query, strip_search_conversation_tail
 from core.router_utils import normalize_text
 
-
 TRAILING_ACTION_VERBS = (
     "abra",
     "abre",

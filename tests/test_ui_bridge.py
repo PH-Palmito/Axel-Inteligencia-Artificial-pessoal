@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from core.command_schema import Command
 from core.ui_bridge import UIBridge
@@ -19,6 +19,13 @@ def make_bridge(route=None, process_action=None, training_snapshot=None):
 
 
 class UIBridgeTests(unittest.TestCase):
+    def test_unrelated_requests_do_not_route_twice_through_ui(self):
+        route = Mock(side_effect=AssertionError("UI must leave routing to the turn"))
+        bridge = make_bridge(route=route)
+        for text in ("fala uma frase motivacional", "me explica recursão", "abrir spotify"):
+            self.assertIsNone(bridge.maybe_handle_command(text))
+        route.assert_not_called()
+
     @patch("core.ui_bridge.subprocess.Popen")
     @patch("core.ui_bridge.load_ui_state", return_value={"visible": False})
     @patch("core.ui_bridge.update_ui_state")

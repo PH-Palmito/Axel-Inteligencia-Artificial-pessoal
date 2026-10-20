@@ -54,6 +54,7 @@ class ChatPromptAxelBrainTests(unittest.TestCase):
             stack.enter_context(patch.object(chat, "_operational_context_text", return_value="operacional"))
             stack.enter_context(patch.object(chat, "_current_topic_text", return_value="topico"))
             stack.enter_context(patch.object(chat, "_directives_text", return_value="diretrizes"))
+            stack.enter_context(patch.object(chat, "clock_context", return_value="Relógio verificado: 2026-10-19T20:37:00-03:00"))
             stack.enter_context(patch.object(chat, "update_current_topic_from_conversation"))
             stack.enter_context(patch.object(chat, "index_exchange"))
             stack.enter_context(patch.object(chat, "docs_context_relevant", return_value=False))
@@ -67,6 +68,7 @@ class ChatPromptAxelBrainTests(unittest.TestCase):
             response = chat.chat_response("revisar codigo")
 
         self.assertEqual(response, "Resposta do Axel.")
+        self.assertIn("Relógio verificado: 2026-10-19T20:37:00-03:00", captured["prompt"])
         self.assertIn("Briefing do AxelBrain para esta resposta:", captured["prompt"])
         self.assertIn("AxelBrain escolheu dev_agent.", captured["prompt"])
         self.assertIn("Politica de modelo do AxelBrain:", captured["prompt"])

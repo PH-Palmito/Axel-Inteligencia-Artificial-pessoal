@@ -360,18 +360,47 @@ def next_phrase(key: str, options: tuple[str, ...], default: str = "") -> str:
     state = _load_phrase_state()
     recent_by_key = state.get("recent") if isinstance(state.get("recent"), dict) else {}
     recent = [str(item) for item in recent_by_key.get(key, []) if str(item)]
+    if key.startswith("contextual_startup:"):
+        # Older versions stored rendered greetings over the template history.
+        # Match placeholders across time-of-day and address changes on restart.
+        patterns = {
+            option: re.escape(option).replace(r"\{greeting\}", ".+?").replace(r"\{address_user\}", ".+?")
+            for option in options
+        }
+        recent = [
+            next((option for option, pattern in patterns.items() if re.fullmatch(pattern, item)), item)
+            for item in recent
+        ]
     if key.startswith(("contextual_startup:", "contextual_phrase:", "startup_fragment_", "startup_greeting_", "startup_briefing_")):
         recent = [item for item in recent if not _startup_recent_is_obsolete(item)]
 
+    keep = min(MAX_RECENT_PHRASES, max(1, len(options) - 1))
+    full_cycle = key.startswith(("contextual_startup:", "briefing_wording:"))
+    if full_cycle:
+        keep = len(options) - 1
+        # Migrate long legacy histories too, retaining each option's last use.
+        recent = list(dict.fromkeys(item for item in reversed(recent) if item in options))[::-1][-keep:]
+
     candidates = [option for option in options if option not in recent]
+    if full_cycle:
+        remaining_by_key = state.get("remaining") if isinstance(state.get("remaining"), dict) else {}
+        stored = remaining_by_key.get(key)
+        remaining = [option for option in stored if option in options] if isinstance(stored, list) else candidates
+        if not remaining:
+            remaining = list(options)
+        # Draw without replacement, reshuffling each cycle. Keeping only a
+        # sliding history of n-1 phrases would lock every cycle into one order.
+        candidates = [option for option in remaining if not recent or option != recent[-1]] or remaining
     if not candidates:
         counter = _PHRASE_COUNTERS.setdefault(key, count())
         offset = next(counter) % len(options)
         candidates = list(options[offset:] + options[:offset])
 
     choice = random.choice(candidates)
+    if full_cycle:
+        remaining_by_key[key] = [option for option in remaining if option != choice]
+        state["remaining"] = remaining_by_key
     recent.append(choice)
-    keep = min(MAX_RECENT_PHRASES, max(1, len(options) - 1))
     recent_by_key[key] = recent[-keep:]
     state["recent"] = recent_by_key
     _save_phrase_state(state)
@@ -527,10 +556,6 @@ def contextual_startup_phrase(category: str, address_user: str = "chefe", greeti
         )
         if phrase_template in learned_options:
             _record_learned_startup_phrase_use(phrase_template)
-        recent.append(phrase)
-        recent_by_key[state_key] = recent[-20:]
-        state["recent"] = recent_by_key
-        _save_phrase_state(state)
         return phrase
 
     phrase = ""

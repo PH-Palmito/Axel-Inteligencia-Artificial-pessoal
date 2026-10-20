@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-import unicodedata
 
 from core.conversation_reply import conversation_reply
 from core.router_registry import (
@@ -53,9 +53,9 @@ def _conversation_input_should_route(user_input: str) -> bool:
         return False
 
     try:
-        from core.router import route_match
+        from core.router import route_command_match
 
-        match = route_match(user_input)
+        match = route_command_match(user_input)
     except Exception:
         return False
 

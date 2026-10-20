@@ -1,9 +1,29 @@
 import unittest
+from unittest.mock import patch
 
 from core.interactive_modes import InteractiveModesState, handle_interactive_modes
 
 
 class InteractiveModesTests(unittest.TestCase):
+    def test_conversation_probe_does_not_generate_a_discarded_answer(self):
+        with (
+            patch("core.router_conversation.chat_response", side_effect=AssertionError("Probe must not generate")),
+            patch("core.router_conversation.select_read_action", side_effect=AssertionError("Probe must not select tools")),
+        ):
+            result = handle_interactive_modes(
+                "fale sobre os australopitecos",
+                self._state(conversation_mode=True),
+                voice_mode=True,
+                hotword_mode=False,
+                hotkey_name="F8",
+                waiting_for_direct_response=lambda: False,
+                set_voice_status=lambda status: None,
+                type_text=lambda text: "",
+                chat_response=lambda text: "Os australopitecos viveram na África.",
+            )
+        self.assertTrue(result.handled)
+        self.assertEqual(result.message, "Os australopitecos viveram na África.")
+
     def _state(self, **kwargs):
         defaults = {
             "dictation_mode": False,

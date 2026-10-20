@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import subprocess
-from datetime import datetime
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from core.project_health import build_project_health_snapshot, format_project_health_panel
+from core.router_daily import detect_map_command
 from memory.ui_state import load_ui_state, update_ui_state
 
 
@@ -197,6 +198,11 @@ class UIBridge:
             self.launch_hud()
             return "Painel de skills aberto."
 
+        # This UI hook only handles maps here. Running the full router for
+        # every other input generates a discarded AI answer before the turn
+        # routes the same request again.
+        if not detect_map_command(user_input):
+            return None
         raw_action = self.route(user_input)
         if raw_action.get("intent") == "ui_show_map":
             processed = self.process_action(raw_action)

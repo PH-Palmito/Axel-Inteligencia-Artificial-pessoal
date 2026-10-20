@@ -3,7 +3,7 @@ from core.router_basic import BASIC_EARLY_DETECTORS, BASIC_LATE_DETECTORS
 from core.router_browser import BROWSER_DETECTORS
 from core.router_browser_controls import BROWSER_CONTROL_DETECTORS
 from core.router_code import CODE_DETECTORS
-from core.router_conversation import CONVERSATION_DETECTORS, GENERAL_QUESTION_DETECTORS
+from core.router_conversation import CONVERSATION_DETECTORS, GENERAL_QUESTION_DETECTORS, conversation_route_scope
 from core.router_daily import DAILY_DETECTORS
 from core.router_fast_path import FAST_PATH_DETECTORS
 from core.router_files import FILE_DETECTORS
@@ -17,11 +17,6 @@ from core.router_macros import MACRO_DETECTORS
 from core.router_media import MEDIA_DETECTORS
 from core.router_memory import MEMORY_DETECTORS
 from core.router_music import MUSIC_DETECTORS
-from core.router_screen import SCREEN_DETECTORS
-from core.router_site_search import SITE_SEARCH_DETECTORS
-from core.router_system import SYSTEM_DETECTORS, SYSTEM_INPUT_DETECTORS
-from core.router_vision import VISION_DETECTORS
-from core.router_voice import VOICE_DETECTORS
 from core.router_registry import (
     INTENT_LEVEL_COMPOSITE_TASK,
     INTENT_LEVEL_CONVERSATION,
@@ -33,6 +28,11 @@ from core.router_registry import (
     iter_group_detectors,
     trace_route,
 )
+from core.router_screen import SCREEN_DETECTORS
+from core.router_site_search import SITE_SEARCH_DETECTORS
+from core.router_system import SYSTEM_DETECTORS, SYSTEM_INPUT_DETECTORS
+from core.router_vision import VISION_DETECTORS
+from core.router_voice import VOICE_DETECTORS
 from core.unknown_intent import action_from_unknown_intent
 
 ROUTER_GROUP_DEFINITIONS = [
@@ -72,11 +72,19 @@ def iter_detectors():
 
 
 def route_match(user_input: str):
-    return find_detector_match(user_input, ROUTER_GROUPS)
+    with conversation_route_scope():
+        return find_detector_match(user_input, ROUTER_GROUPS)
+
+
+def route_command_match(user_input: str):
+    """Probe operational detectors without generating a conversation reply."""
+    groups = (group for group in ROUTER_GROUPS if group.name not in {"conversation", "general_questions"})
+    return find_detector_match(user_input, groups)
 
 
 def route_trace(user_input: str):
-    return trace_route(user_input, ROUTER_GROUPS)
+    with conversation_route_scope():
+        return trace_route(user_input, ROUTER_GROUPS)
 
 
 def route(user_input: str):

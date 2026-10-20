@@ -1,5 +1,6 @@
-import unittest
+import json
 import tempfile
+import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -18,6 +19,39 @@ from memory.assistant_phrases import (
 
 
 class StartupVoiceTests(unittest.TestCase):
+    def test_templates_do_not_repeat_until_other_options_are_used(self):
+        options = ("{greeting}, {address_user}. Voltei.", "{greeting}. Estou por aqui.", "Painel no ar.")
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch("memory.assistant_phrases.PHRASE_STATE_PATH", Path(tmpdir) / "state.json"),
+            patch("memory.assistant_phrases.load_learned_startup_phrases", return_value=()),
+            patch("memory.assistant_phrases.CONTEXTUAL_STARTUP_LINES", {"computer_startup": options}),
+            patch("memory.assistant_phrases.random.choice", side_effect=lambda items: items[0]) as choose,
+        ):
+            results = [contextual_startup_phrase("computer_startup", "Pedro", "Boa noite") for _ in range(6)]
+            state = json.loads((Path(tmpdir) / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(set(results[:3])), 3)
+        self.assertEqual(results[:3], results[3:])
+        self.assertEqual(len(choose.call_args_list[3].args[0]), 2)
+        self.assertTrue(all(item in options for item in state["recent"]["contextual_startup:computer_startup"]))
+
+    def test_legacy_rendered_history_survives_time_and_address_change(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state_path = Path(tmpdir) / "state.json"
+            state_path.write_text(json.dumps({"recent": {"contextual_startup:computer_startup": [
+                "Boa tarde, senhor. Voltei.", "Boa noite. Estou por aqui."
+            ]}}), encoding="utf-8")
+            with (
+                patch("memory.assistant_phrases.PHRASE_STATE_PATH", state_path),
+                patch("memory.assistant_phrases.load_learned_startup_phrases", return_value=()),
+                patch("memory.assistant_phrases.CONTEXTUAL_STARTUP_LINES", {"computer_startup": (
+                    "{greeting}, {address_user}. Voltei.", "{greeting}. Estou por aqui.", "Painel no ar."
+                )}),
+                patch("memory.assistant_phrases.random.choice", side_effect=lambda items: items[0]),
+            ):
+                result = contextual_startup_phrase("computer_startup", "Pedro", "Bom dia")
+        self.assertEqual(result, "Painel no ar.")
+
     def test_uses_configured_greeting_when_variants_disabled(self):
         result = startup_greeting_message(
             argv=["main.py"],

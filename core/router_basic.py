@@ -4,6 +4,7 @@ import difflib
 import re
 
 from core.router_utils import normalize_text
+from memory.adaptive_preferences import get_adaptive_assistant_name
 from memory.assistant_customization import (
     get_axel_introduction,
     get_direct_response,
@@ -11,9 +12,26 @@ from memory.assistant_customization import (
     reset_axel_introduction,
     set_axel_introduction,
 )
-from memory.adaptive_preferences import get_adaptive_assistant_name
 from memory.profile import get_value, set_value
+from tools.datetime_tools import datetime_answer
 from tools.math_tools import calculate_basic_expression, calculate_percentage
+
+
+def detect_datetime_question(user_input: str):
+    text = normalize_text(user_input).strip(" .")
+    text = re.sub(r"^(?:axel\s+)?(?:(?:pode|poderia|consegue)\s+)?(?:me\s+)?(?:dizer|diga|diz|falar|fale|fala|informar|informe)\s+", "", text)
+    text = re.sub(r"\s+por favor$", "", text)
+    time_patterns = {
+        "que horas", "que horas sao", "que hora e", "qual a hora", "qual e a hora",
+        "qual o horario", "qual e o horario", "hora atual", "horario atual",
+        "que horas sao agora", "que horas sao ai", "que horas sao no computador",
+    }
+    date_patterns = {"que dia e hoje", "qual a data", "qual e a data", "qual a data de hoje", "qual e a data de hoje", "data de hoje", "data atual"}
+    weekday_patterns = {"que dia da semana e hoje", "qual o dia da semana", "qual e o dia da semana"}
+    kind = "time" if text in time_patterns else "date" if text in date_patterns else "weekday" if text in weekday_patterns else ""
+    if not kind:
+        return None
+    return {"intent": "respond", "target": None, "response": datetime_answer(kind)}
 
 BLUETOOTH_TERMS = {
     "bluetooth",
@@ -350,6 +368,7 @@ def detect_bluetooth_command(user_input: str):
 
 
 BASIC_EARLY_DETECTORS = (
+    detect_datetime_question,
     detect_custom_response_command,
     detect_user_name,
     detect_greeting,

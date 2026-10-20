@@ -1,8 +1,7 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +11,22 @@ from tools import briefing_tools
 
 
 class BriefingCacheTests(unittest.TestCase):
+    def test_cached_facts_stay_identical_while_stock_wording_varies(self):
+        canonical = "Agenda sem compromissos próximos. Carteira: R$ 123,45. Lembrete: reunião às 15h."
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch("memory.assistant_phrases.PHRASE_STATE_PATH", Path(tmpdir) / "phrases.json"),
+            patch.object(briefing_tools, "BRIEFING_CACHE_PATH", Path(tmpdir) / "cache.json"),
+            patch.object(briefing_tools, "_build_daily_briefing", return_value=canonical) as build,
+        ):
+            results = [briefing_tools.daily_briefing() for _ in range(3)]
+            cached = json.loads((Path(tmpdir) / "cache.json").read_text(encoding="utf-8"))["text"]
+        build.assert_called_once()
+        self.assertEqual(cached, canonical)
+        self.assertEqual(len(set(results)), 3)
+        for result in results:
+            self.assertIn("Carteira: R$ 123,45. Lembrete: reunião às 15h.", result)
+
     def test_daily_briefing_reuses_fresh_cache(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             cache_path = Path(temp_dir) / "briefing_cache.json"

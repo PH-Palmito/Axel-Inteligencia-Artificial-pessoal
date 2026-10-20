@@ -6,28 +6,29 @@ from contextvars import ContextVar
 from pathlib import Path
 
 from config import GEMINI_API_KEY, GEMINI_COMPLEX_CHAT_ENABLED, GEMINI_MODEL, NVIDIA_API_KEY, NVIDIA_MODEL
+from core.axel_brain import format_conversation_brief
 from core.decision_orchestrator import build_decision_plan
+from core.response_provenance import record_model_use
 from core.router_registry import INTENT_LEVEL_CONVERSATION, INTENT_LEVEL_QUESTION
+from core.specialist_agents import format_relevant_agents
+from core.toolsets import format_relevant_toolsets
 from llm.model_selection import select_chat_model_route
 from llm.ollama_client import ask_model
-from memory.current_topic import load_current_topic, update_current_topic_from_conversation
 from memory.curated_memory import format_curated_memory
+from memory.current_topic import load_current_topic, update_current_topic_from_conversation
 from memory.docs_context import docs_context_relevant, search_docs_context
-from memory.long_memory import format_relevant_long_memory
+from memory.execution_log import append_execution_log
 from memory.layered_recall import format_layered_memory_recall
+from memory.long_memory import format_relevant_long_memory
 from memory.obsidian_sync import load_vault_context, search_vault_context
 from memory.operational_context import load_operational_context
+from memory.procedural_skills import format_relevant_skills
 from memory.profile import load_profile
 from memory.research_sources import format_research_sources
 from memory.session_index import format_relevant_session_memory, index_exchange
-from memory.procedural_skills import format_relevant_skills
 from memory.vault_bootstrap import bootstrap_obsidian_knowledge
-from core.toolsets import format_relevant_toolsets
-from core.specialist_agents import format_relevant_agents
-from core.axel_brain import format_conversation_brief
-from core.response_provenance import record_model_use
 from memory.voice_preferences import load_voice_preferences
-from memory.execution_log import append_execution_log
+from tools.datetime_tools import clock_context
 
 PREFERENCES = load_voice_preferences()
 CHAT_HISTORY = deque(maxlen=6)
@@ -777,6 +778,9 @@ Use o idioma do usuario, seja natural e breve. Responda com exatamente uma frase
 Nao mencione modelos, prompts ou disponibilidade.
 Nao troque a pergunta por uma frase pronta ou por uma confirmacao generica.
 
+Contexto atual verificado:
+{clock_context()}
+
 Historico recente:
 {_history_text()}
 
@@ -878,6 +882,9 @@ def chat_response(user_input: str):
 
     fast_cloud_chat = use_gemini and not complex_request and not docs_mode and not opinion_mode
     prompt = _fast_cloud_chat_prompt(user_input) if fast_cloud_chat else f"""{build_chat_prompt()}
+
+Contexto atual verificado:
+{clock_context()}
 
 Historico recente:
 {_history_text()}
