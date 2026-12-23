@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import time
-import webbrowser
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from tools.browser_controls import BrowserControls
 from tools.browser_ui_automation import BrowserUiAutomation, normalize_ui_text
+from tools.internal_browser_bridge import open_url_in_axel
 
 
 @dataclass
@@ -42,7 +42,7 @@ class BrowserControlRuntime:
     vk_left: int
     vk_right: int
     sleep: Callable[[float], None] = time.sleep
-    open_url: Callable[..., object] = webbrowser.open
+    open_url: Callable[..., object] = open_url_in_axel
     _ui: BrowserUiAutomation | None = field(default=None, init=False, repr=False)
     _controls: BrowserControls | None = field(default=None, init=False, repr=False)
 

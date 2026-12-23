@@ -645,11 +645,13 @@ class GoldenCommandTests(unittest.TestCase):
 
     def test_browser_click_actions_require_confirmation(self):
         ensure_default_actions()
-        for name in {"browser_close_tab", "browser_click_center", "browser_click_text", "browser_click_listed_item"}:
+        for name in {"browser_close_tab", "browser_click_center", "browser_click_text"}:
             with self.subTest(name=name):
                 spec = get_action(name)
                 self.assertIsNotNone(spec)
                 self.assertTrue(spec.requires_confirmation)
+
+        self.assertFalse(get_action("browser_click_listed_item").requires_confirmation)
 
     def test_misc_actions_are_registered(self):
         ensure_default_actions()

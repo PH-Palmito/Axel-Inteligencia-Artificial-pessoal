@@ -78,6 +78,7 @@ STARTUP_PHRASE_BLOCKLIST = (
     "aqui estou",
     "aqui estou eu",
     "inteligencia adaptativa",
+    "sem fanfarra",
 )
 
 STARTUP_PHRASE_WEAK_ENDINGS = (
@@ -487,7 +488,6 @@ CONTEXTUAL_STARTUP_LINES: dict[str, tuple[str, ...]] = {
         "Axel ativo. Vou poupar discurso e esperar o alvo.",
         "{greeting}. Agenda e lembretes estão no canto do olho.",
         "Sessão aberta. Me chama quando quiser mover alguma coisa.",
-        "Estou aqui, {address_user}. Sem fanfarra.",
         "Painel pronto. Voz pronta. O resto a gente descobre fazendo.",
         "Bom retorno. Vou acompanhar sem ficar narrando tudo.",
         "Estou de pé. Pode mandar o primeiro comando.",

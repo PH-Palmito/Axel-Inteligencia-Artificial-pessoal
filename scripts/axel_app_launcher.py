@@ -10,6 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "main.py"
 LOG = ROOT / ".tmp" / "axel-app.log"
 
+# Running this file directly puts ``scripts`` on sys.path; main.py imports
+# project packages such as ``core``, so add the project root explicitly.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 
 def main() -> None:
     ROOT.joinpath(".tmp").mkdir(exist_ok=True)

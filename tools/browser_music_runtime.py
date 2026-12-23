@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from tools.browser_music import BrowserMusic
+from tools.internal_browser_bridge import open_url_in_axel
 from tools.spotify_ui_automation import SpotifyUiAutomation
 from tools.system_tools import focus_app as default_focus_app
 
@@ -23,7 +24,7 @@ class BrowserMusicRuntime:
     set_cursor_pos: Callable[[int, int], object]
     sleep: Callable[[float], None] = time.sleep
     focus_app: Callable[[str], object] = default_focus_app
-    open_url: Callable[..., object] = webbrowser.open
+    open_url: Callable[..., object] = open_url_in_axel
     os_startfile: Callable[[str], object] = field(default_factory=_default_startfile)
     _spotify_ui: SpotifyUiAutomation | None = field(default=None, init=False, repr=False)
     _browser_music: BrowserMusic | None = field(default=None, init=False, repr=False)

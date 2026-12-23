@@ -152,6 +152,23 @@ def split_local_steps(user_input: str):
     if not text:
         return []
 
+    # Em buscas, "tocar a primeira" (ou apenas "e toque") aponta para o
+    # primeiro resultado da própria busca.  Preservar isso como uma etapa
+    # explícita evita mandar "primeira" para a consulta ou tentar tocar a
+    # mídia que já estava ativa no sistema.
+    first_result_match = re.match(
+        r"^(?P<search>.+?)\s+e\s+(?:toque|toca|tocar|reproduza|reproduzir)"
+        r"(?:\s+(?:a|o)\s+(?:primeira|primeiro)(?:\s+resultado)?|\s+primeir[ao])?\s*[.!?]*$",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if first_result_match and re.search(
+        r"\b(?:pesquisa|pesquise|pesquisar|procure|buscar|busque)\b",
+        first_result_match.group("search"),
+        flags=re.IGNORECASE,
+    ):
+        return [first_result_match.group("search").strip(" ,."), "abrir primeiro resultado"]
+
     parts = re.split(LOCAL_STEP_PATTERN, text)
     parts = [part.strip(" ,.") for part in parts if part and part.strip(" ,.")]
     repaired = []

@@ -11,6 +11,19 @@ from tools import briefing_tools
 
 
 class BriefingCacheTests(unittest.TestCase):
+    def test_investment_brief_compares_with_previous_month_and_names_direction(self):
+        snapshot = {"updated_at": datetime(2026, 10, 22, 16).timestamp(), "metric_map": {"patrimonio": "R$ 11.000,00"}}
+        history = [{"date": "2026-09-14", "patrimonio_value": 10000.0}]
+        with (
+            patch.object(briefing_tools, "_today", return_value=date(2026, 10, 22)),
+            patch.object(briefing_tools, "_current_hour", return_value=18),
+            patch.object(briefing_tools, "load_investment_snapshot", return_value=snapshot),
+            patch.object(briefing_tools, "_load_investment_history", return_value=history),
+        ):
+            result = briefing_tools._investment_brief()
+        self.assertIn("subiu 10,0%", result)
+        self.assertIn("último registro de setembro de 2026", result)
+
     def test_cached_facts_stay_identical_while_stock_wording_varies(self):
         canonical = "Agenda sem compromissos próximos. Carteira: R$ 123,45. Lembrete: reunião às 15h."
         with (
@@ -315,7 +328,7 @@ class BriefingCacheTests(unittest.TestCase):
 
         self.assertEqual(
             result,
-            "Carteira com dados de 02/06/2026; é preciso atualizar antes de informar a variação de hoje.",
+            "Carteira desatualizada; é preciso atualizar antes de informar a variação de hoje.",
         )
 
     def test_previous_snapshot_reports_saved_values_without_current_market_claim(self):
@@ -333,8 +346,9 @@ class BriefingCacheTests(unittest.TestCase):
             patch.object(briefing_tools, "_load_investment_history") as history,
         ):
             result = briefing_tools._investment_brief()
-        for value in ("16/10/2026 às 22h00", "-2,0%", "R$ 24,76"):
+        for value in ("-2,0%", "R$ 24,76"):
             self.assertIn(value, result)
+        self.assertNotIn("16/10/2026", result)
         self.assertNotIn("R$ 10.976,74", result)
         self.assertNotIn("R$ 11.205,52", result)
         self.assertNotIn("R$ 930,17", result)
@@ -348,7 +362,7 @@ class BriefingCacheTests(unittest.TestCase):
                 "monthly_received_dividends": {"2026-10": 0},
                 "metric_map": {"patrimonio": "R$ 100,00", "rentabilidade": "Análise", "proventos": "R$ 999,00"}
             })
-        self.assertIn("sem data confirmada", result)
+        self.assertNotIn("data confirmada", result)
         self.assertNotIn("R$ 100,00", result)
         self.assertIn("proventos recebidos neste mês de R$ 0,00", result)
         self.assertNotIn("rentabilidade", result)
@@ -363,7 +377,7 @@ class BriefingCacheTests(unittest.TestCase):
             result = briefing_tools._investment_brief()
         self.assertIn("variação de 25,0%", result)
         self.assertNotIn("R$", result)
-        self.assertIn("17/10/2026 às 11h00", result)
+        self.assertNotIn("17/10/2026", result)
 
     def test_saved_brief_prioritizes_variation_and_omits_portfolio_amounts(self):
         result = briefing_tools._saved_investment_values_brief({
@@ -385,7 +399,7 @@ class BriefingCacheTests(unittest.TestCase):
             patch.object(briefing_tools, "_load_investment_history") as history,
         ):
             result = briefing_tools._investment_brief()
-        self.assertIn("16/10/2026 às 22h00", result)
+        self.assertNotIn("16/10/2026", result)
         self.assertIn("intervalo de 15 horas", result)
         self.assertNotIn("é preciso atualizar", result)
         history.assert_not_called()

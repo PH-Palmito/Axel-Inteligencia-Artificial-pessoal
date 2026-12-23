@@ -51,6 +51,16 @@ class RoutineExecutionTests(unittest.TestCase):
             ['axel guarde a ideia de projeto "criar um aplicativo de devocional"', "desligue o pc"],
         )
 
+    def test_local_split_turns_search_and_first_play_into_browser_steps(self):
+        self.assertEqual(
+            split_local_steps("pesquisa musica de meme e toca a primeira"),
+            ["pesquisa musica de meme", "abrir primeiro resultado"],
+        )
+        self.assertEqual(
+            split_local_steps("pesquisa musica de meme no youtube e toque"),
+            ["pesquisa musica de meme no youtube", "abrir primeiro resultado"],
+        )
+
     def test_multi_step_can_execute_memory_but_blocks_shutdown(self):
         def process_action(raw_action):
             if raw_action["target"].startswith("guarde"):

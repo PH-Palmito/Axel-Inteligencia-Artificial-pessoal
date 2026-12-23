@@ -115,6 +115,7 @@ class StartupVoiceTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, joined)
         self.assertGreaterEqual(len(set(results)), 6)
+        self.assertNotIn("sem fanfarra", joined)
 
     def test_startup_context_can_use_learned_phrases(self):
         with tempfile.TemporaryDirectory() as tmpdir:

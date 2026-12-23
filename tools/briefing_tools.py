@@ -27,10 +27,23 @@ BRIEFING_CACHE_PATH = BRIEFING_CACHE_POLICY.path
 BRIEFING_SIGNAL_STATE_PATH = Path("memory/briefing_signal_state.json")
 INVESTMENT_HISTORY_PATH = Path("memory/investment_snapshot_history.json")
 DEFAULT_BRIEFING_CACHE_TTL_SECONDS = BRIEFING_CACHE_POLICY.ttl_seconds
-BRIEFING_CONTENT_VERSION = 14
+BRIEFING_CONTENT_VERSION = 15
 DIVIDEND_BRIEF_LOOKAHEAD_DAYS = 7
 DIVIDEND_REMINDER_DAYS = 1
 DIVIDEND_AGENDA_SCAN_LIMIT = 50
+
+INVESTMENT_MONTHLY_COMPARISON_VARIANTS = (
+    "Sua carteira {verb} {value} em relação ao {period}.",
+    "Na comparação com o {period}, sua carteira {verb} {value}.",
+    "Carteira em {state}: {verb} {value} desde o {period}.",
+    "A carteira registrou {state} de {value} frente ao {period}.",
+)
+INVESTMENT_MONTHLY_STABLE_VARIANTS = (
+    "Sua carteira ficou estável em relação ao {period}.",
+    "Na comparação com o {period}, sua carteira ficou estável.",
+    "Carteira estável frente ao {period}.",
+    "A carteira não teve variação em relação ao {period}.",
+)
 
 B3_HOLIDAYS_2026 = {
     "2026-01-01",
@@ -266,6 +279,21 @@ def _week_baseline_sample(history: list[dict], day: date) -> dict | None:
     return _latest_sample_before(history, day)
 
 
+def _month_baseline_sample(history: list[dict], day: date) -> tuple[dict | None, str]:
+    """Return the best available sample from the previous calendar month."""
+    first_current = day.replace(day=1)
+    previous_month_last = first_current - timedelta(days=1)
+    previous_month_key = previous_month_last.strftime("%Y-%m")
+    candidates = [item for item in history if (_sample_date(item) or day).strftime("%Y-%m") == previous_month_key]
+    if not candidates:
+        return None, "o mês anterior"
+    exact = [item for item in candidates if _sample_date(item) == previous_month_last]
+    if exact:
+        return exact[-1], f"fechamento de {previous_month_last:%m/%Y}"
+    months = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+    return candidates[-1], f"último registro de {months[previous_month_last.month - 1]} de {previous_month_last:%Y}"
+
+
 def _percent_change(current_value: float | None, base_value: float | None) -> float | None:
     if current_value is None or base_value in (None, 0):
         return None
@@ -285,6 +313,22 @@ def _format_change_sentence(prefix: str, change: float, period: str) -> str:
     if direction == "ficou estavel":
         return f"{prefix} ficou estavel {period}."
     return f"{prefix} {direction} {format_percent(abs(change), digits=1)} {period}."
+
+
+def _format_monthly_comparison_sentence(change: float, period: str) -> str:
+    value = format_percent(abs(change), digits=1)
+    if change == 0:
+        template = next_phrase("briefing_investment_monthly_stable", INVESTMENT_MONTHLY_STABLE_VARIANTS)
+        return template.format(period=period)
+    verb = "subiu" if change > 0 else "caiu"
+    state = "alta" if change > 0 else "queda"
+    template = next_phrase("briefing_investment_monthly_comparison", INVESTMENT_MONTHLY_COMPARISON_VARIANTS)
+    return template.format(
+        verb=verb,
+        value=value,
+        period=period,
+        state=state,
+    )
 
 
 def _format_market_change_sentence(change: float, *, weekly: bool = False) -> str:
@@ -369,13 +413,9 @@ def _investment_freshness_notice(snapshot: dict) -> str:
         age_seconds = time() - stamp
         if INVESTMENT_BACKGROUND_REFRESH_ENABLED and 0 <= age_seconds < BACKGROUND_REFRESH_SECONDS:
             hours = BACKGROUND_REFRESH_SECONDS // 3600
-            return (
-                f"Carteira atualizada em {updated:%d/%m/%Y às %Hh%M}; "
-                f"ainda dentro do intervalo de {hours} horas entre atualizações automáticas."
-            )
+            return f"Carteira ainda dentro do intervalo de {hours} horas entre atualizações automáticas."
         return (
-            f"Carteira com dados de {updated:%d/%m/%Y}; "
-            "é preciso atualizar antes de informar a variação de hoje."
+            "Carteira desatualizada; é preciso atualizar antes de informar a variação de hoje."
         )
     return ""
 
@@ -415,16 +455,7 @@ def _saved_investment_values_brief(snapshot: dict) -> str:
         parts.append(monthly_brief)
     if not parts:
         return ""
-    try:
-        stamp = float(snapshot.get("updated_at") or 0)
-        updated = datetime.fromtimestamp(stamp) if stamp > 0 else None
-    except (ValueError, TypeError, OSError, OverflowError):
-        updated = None
-    prefix = (
-        f"Na última leitura da carteira, em {updated:%d/%m/%Y às %Hh%M}"
-        if updated else "Nos últimos dados salvos da carteira, sem data confirmada"
-    )
-    return prefix + ": " + "; ".join(parts) + "."
+    return "Carteira: " + "; ".join(parts) + "."
 
 
 def _investment_brief() -> str:
@@ -449,12 +480,22 @@ def _investment_snapshot_brief(snapshot: dict) -> str:
     current = _current_investment_sample(snapshot)
     history = _load_investment_history()
     weekly = today.weekday() == 4 and _market_session_label() == "closed"
-    baseline = _week_baseline_sample(history, today) if weekly else _latest_sample_before(history, today)
-    period = "esta semana" if weekly else "desde o ultimo fechamento"
+    if weekly:
+        baseline = _week_baseline_sample(history, today)
+        period = "esta semana"
+    else:
+        baseline, period = _month_baseline_sample(history, today)
+        if baseline is None:
+            baseline = _latest_sample_before(history, today)
+            period = "o último fechamento disponível"
 
     change = _percent_change(current.get("patrimonio_value"), baseline.get("patrimonio_value") if baseline else None)
     if change is not None:
-        return _format_market_change_sentence(change, weekly=weekly)
+        if weekly:
+            return _format_market_change_sentence(change, weekly=True)
+        if period == "o último fechamento disponível":
+            return _format_market_change_sentence(change)
+        return _format_monthly_comparison_sentence(change, period)
 
     current_profitability = current.get("rentabilidade_percent")
     baseline_profitability = baseline.get("rentabilidade_percent") if baseline else None

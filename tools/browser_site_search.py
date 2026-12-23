@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from urllib.parse import quote_plus
 
+from tools.internal_browser_bridge import open_url_in_axel
 
-def browser_search_site(site: str, query: str, *, open_url) -> str:
+
+def browser_search_site(site: str, query: str, *, open_url=open_url_in_axel) -> str:
     if not site or not query:
         return "Qual site e qual pesquisa?"
 

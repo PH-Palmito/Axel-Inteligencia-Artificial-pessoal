@@ -29,7 +29,6 @@ HIGH_RISK_INTENTS = {
     "run_macro",
     "browser_click_text",
     "browser_click_center",
-    "browser_click_listed_item",
     "investment_add_watchlist",
     "investment_remove_watchlist",
     "investment_set_price_ceiling",

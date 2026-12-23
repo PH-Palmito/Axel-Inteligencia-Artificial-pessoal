@@ -94,7 +94,9 @@ def register_legacy_browser_actions() -> None:
     _register("browser_open_focused_item", "Abre item focado.", lambda _args: browser_open_focused_item())
     _register("browser_click_center", "Clica no centro da tela.", lambda _args: browser_click_center(), requires_confirmation=True)
     _register("browser_click_text", "Clica em texto visivel.", lambda args: browser_click_text(args.get("query", "")), query_param, requires_confirmation=True)
-    _register("browser_click_listed_item", "Clica em item listado.", lambda args: browser_click_listed_item(args.get("index")), index_param, requires_confirmation=True)
+    # Selecionar um resultado enumerado no navegador interno é uma continuação
+    # direta da pesquisa solicitada pelo usuário; não deve parar a rotina.
+    _register("browser_click_listed_item", "Clica em item listado.", lambda args: browser_click_listed_item(args.get("index")), index_param)
     _register("browser_describe_listed_item", "Descreve item listado.", lambda args: browser_describe_listed_item(args.get("index")), index_param, read_only=True)
     _register("browser_cheapest_listed_item", "Identifica item listado mais barato.", lambda _args: browser_cheapest_listed_item(), read_only=True)
     _register("browser_describe_screen", "Descreve tela do navegador.", lambda _args: browser_describe_screen(), read_only=True)

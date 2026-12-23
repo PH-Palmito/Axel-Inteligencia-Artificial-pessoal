@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Slot, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -149,8 +150,20 @@ class AxelBridge(QObject):
 class AxelWebHud(QMainWindow):
     def __init__(self):
         super().__init__()
+        # Keep the normal Windows frame available: the HUD remains movable,
+        # minimizable, maximizable and closable even in compact mode.
+        self.setWindowFlags(
+            Qt.WindowType.Window
+            | Qt.WindowType.WindowTitleHint
+            | Qt.WindowType.WindowSystemMenuHint
+            | Qt.WindowType.WindowMinimizeButtonHint
+            | Qt.WindowType.WindowMaximizeButtonHint
+            | Qt.WindowType.WindowCloseButtonHint
+        )
         self.setWindowTitle("Axel")
-        self.resize(1380, 820)
+        available = QGuiApplication.primaryScreen().availableGeometry()
+        self.resize(min(1380, available.width()), min(820, available.height()))
+        self._clamping_geometry = False
         self._closing_from_state = False
         self._js_busy = False
         self._queued_payload = ""
@@ -195,6 +208,7 @@ class AxelWebHud(QMainWindow):
         self.training_view.raise_()
 
         self.internal_browser = None
+        self._last_internal_browser_request_at = 0.0
 
         self.timer = QTimer(self)
         self.timer.setInterval(performance_settings_from_state(load_ui_state()).qt_poll_ms)
@@ -208,6 +222,29 @@ class AxelWebHud(QMainWindow):
             self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.internal_browser)
             self.resizeDocks([self.internal_browser], [760], Qt.Orientation.Horizontal)
         self.internal_browser.open()
+
+    def _handle_internal_browser_request(self, ui_state: dict) -> None:
+        request = ui_state.get("internal_browser_request")
+        if not isinstance(request, dict):
+            return
+        requested_at = float(request.get("at") or 0.0)
+        if requested_at <= self._last_internal_browser_request_at:
+            return
+        action = str(request.get("action") or "").strip()
+        url = str(request.get("url") or "").strip()
+        if action == "click_item":
+            index = max(0, int(request.get("index") or 0))
+            if self.internal_browser is not None:
+                self.internal_browser.click_item(index or 1)
+                self._last_internal_browser_request_at = requested_at
+            return
+        if not url:
+            return
+        self._last_internal_browser_request_at = requested_at
+        self.open_internal_browser()
+        self.internal_browser.open(url)
+        if request.get("click_first_result"):
+            self.internal_browser.click_item(1)
 
     def clear_cache(self):
         for entry in self._cache.values():
@@ -234,6 +271,40 @@ class AxelWebHud(QMainWindow):
         if not self._closing_from_state:
             update_ui_state({"visible": False})
         super().closeEvent(event)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._clamping_geometry or self.isMaximized() or self.isFullScreen():
+            return
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        width = min(self.width(), available.width())
+        height = min(self.height(), available.height())
+        left = min(max(self.x(), available.left()), available.right() - width + 1)
+        top = min(max(self.y(), available.top()), available.bottom() - height + 1)
+        if (width, height, left, top) == (self.width(), self.height(), self.x(), self.y()):
+            return
+        self._clamping_geometry = True
+        try:
+            self.setGeometry(left, top, width, height)
+        finally:
+            self._clamping_geometry = False
+
+    def place_on_primary_screen(self):
+        """Discard an invalid saved Windows position and start on-screen."""
+        if self.isMaximized() or self.isFullScreen():
+            return
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        width = min(self.width(), available.width())
+        height = min(self.height(), available.height())
+        left = available.left() + max(0, (available.width() - width) // 2)
+        top = available.top() + max(0, (available.height() - height) // 2)
+        self.setGeometry(left, top, width, height)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -459,6 +530,7 @@ class AxelWebHud(QMainWindow):
 
     def push_state(self, force: bool = False):
         payload_data = self._payload()
+        self._handle_internal_browser_request(payload_data.get("ui") or {})
         if not payload_data.get("ui", {}).get("visible", True):
             self._closing_from_state = True
             self.close()
@@ -509,6 +581,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     window = AxelWebHud()
     window.show()
+    QTimer.singleShot(0, window.place_on_primary_screen)
     return app.exec()
 
 

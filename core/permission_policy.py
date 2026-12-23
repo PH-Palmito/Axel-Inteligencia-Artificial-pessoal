@@ -16,7 +16,6 @@ STRONG_CONFIRMATION_ACTIONS = {
     "browser_close_tab",
     "browser_click_center",
     "browser_click_text",
-    "browser_click_listed_item",
     "vision_download_light_model",
     "file_create",
     "file_write",

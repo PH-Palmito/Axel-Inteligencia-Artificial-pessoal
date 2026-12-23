@@ -31,7 +31,6 @@ BROWSER_MUTATION_ACTIONS = {
     "browser_close_tab",
     "browser_click_center",
     "browser_click_text",
-    "browser_click_listed_item",
 }
 
 DRY_RUN_RECOMMENDED_ACTIONS = {

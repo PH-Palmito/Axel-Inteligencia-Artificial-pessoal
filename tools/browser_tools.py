@@ -1,6 +1,5 @@
 import subprocess
 import time
-import webbrowser
 
 from llm.ollama_client import ask_model
 from memory.investment_snapshot import save_investment_snapshot
@@ -23,6 +22,7 @@ from tools.browser_screen_narrative import (
 )
 from tools.browser_screen_runtime import BrowserScreenRuntime
 from tools.browser_site_search import browser_search_site as browser_search_site_command
+from tools.internal_browser_bridge import click_internal_browser_item, open_url_in_axel
 from tools.browser_text_runtime import BrowserTextRuntime
 from tools.browser_wallet_runtime import BrowserWalletRuntime
 from tools.browser_windows_io import BrowserWindowsIO
@@ -176,7 +176,7 @@ def _browser_control_runtime() -> BrowserControlRuntime:
             click=_click,
             get_browser_window_rect=_get_browser_window_rect,
             type_text=_type_text,
-            open_url=webbrowser.open,
+            open_url=open_url_in_axel,
             keybd_event=user32.keybd_event,
             mouse_event=user32.mouse_event,
             keyup_flag=KEYEVENTF_KEYUP,
@@ -376,7 +376,7 @@ def _browser_music_runtime() -> BrowserMusicRuntime:
             click=_click,
             set_cursor_pos=user32.SetCursorPos,
             sleep=time.sleep,
-            open_url=webbrowser.open,
+            open_url=open_url_in_axel,
         )
     return _BROWSER_MUSIC_RUNTIME
 
@@ -452,7 +452,10 @@ def browser_click_text(query: str):
 
 
 def browser_click_listed_item(index: int):
-    return _browser_listed_item_runtime().click_listed_item(index)
+    if index is None:
+        return "Qual item da lista?"
+    click_internal_browser_item(index)
+    return f"Abrindo item {int(index)} no navegador do Axel."
 
 
 def browser_describe_listed_item(index: int):
@@ -581,7 +584,7 @@ def browser_scroll_bottom():
 
 
 def browser_search_site(site: str, query: str):
-    return browser_search_site_command(site, query, open_url=webbrowser.open)
+    return browser_search_site_command(site, query, open_url=open_url_in_axel)
 
 
 def browser_search_music(service: str, query: str):

@@ -134,6 +134,13 @@ class BrowserMusic:
                 self.open_url(f"https://open.spotify.com/search/{quote_plus(query)}")
                 return f"Abrindo a busca por {query} no Spotify."
 
+        play_on_youtube = service == "youtube_play"
+        if play_on_youtube:
+            self.open_url(
+                f"https://www.youtube.com/results?search_query={quote_plus(query)}",
+                click_first_result=True,
+            )
+            return f"Procurando {query} no YouTube e abrindo o primeiro resultado para tocar."
         self.open_url(f"https://www.youtube.com/results?search_query={quote_plus(query)}")
         return f"Procurando {query} no YouTube."
 

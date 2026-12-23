@@ -89,6 +89,15 @@ def _detect_fast_path_core(user_input: str):
     if not lower:
         return None
 
+    full_lower = normalize_text(user_input)
+    if "youtube" in full_lower or "you tube" in full_lower:
+        if re.search(r"\b(?:toca|toque|tocar|reproduza|reproduzir|coloca|coloque)\b", full_lower):
+            youtube_query = re.sub(r"\b(?:youtube|you\s+tube)\b", " ", full_lower)
+            youtube_query = re.sub(r"\b(?:pesquise|pesquisa|pesquisar|esquisa|esquise|procure|procurar|busque|buscar|toque|toca|tocar|reproduza|reproduzir|coloca|coloque|e|no|na|por favor)\b", " ", youtube_query)
+            youtube_query = cleanup_site_query(youtube_query)
+            if youtube_query:
+                return {"intent": "browser_search_music", "target": {"service": "youtube_play", "query": youtube_query}}
+
     if lower in {"abrir spotify", "abre spotify", "abrir o spotify", "abre o spotify"}:
         return {"intent": "open_app", "target": "spotify"}
 
